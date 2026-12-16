@@ -1,0 +1,7 @@
+{
+  "id": "decisions/simple-single-container",
+  "title": "Decision: one container, SQLite, no groups",
+  "kind": "decision",
+  "status": "draft",
+  "updated": "2026-12-04"
+}

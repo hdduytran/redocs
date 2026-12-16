@@ -1,0 +1,238 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "ReDocs Hub: system context",
+    "output": "hub-system-context.html",
+    "quality_profile": "showcase"
+  },
+  "components": [
+    {
+      "id": "author",
+      "type": "external",
+      "label": "Book author",
+      "sublabel": "+ AI agent",
+      "pos": [
+        40,
+        120
+      ],
+      "size": [
+        150,
+        60
+      ]
+    },
+    {
+      "id": "repo",
+      "type": "database",
+      "label": "Book repos",
+      "sublabel": "GitHub / GitLab",
+      "pos": [
+        340,
+        120
+      ],
+      "size": [
+        160,
+        60
+      ]
+    },
+    {
+      "id": "ci",
+      "type": "backend",
+      "label": "Book pipeline",
+      "sublabel": "hub-publish.sh",
+      "pos": [
+        650,
+        120
+      ],
+      "size": [
+        160,
+        60
+      ]
+    },
+    {
+      "id": "engine",
+      "type": "backend",
+      "label": "ReDocs engine",
+      "sublabel": "skill/redocs/lib",
+      "pos": [
+        650,
+        470
+      ],
+      "size": [
+        160,
+        60
+      ]
+    },
+    {
+      "id": "hub",
+      "type": "backend",
+      "label": "ReDocs Hub",
+      "sublabel": "portal, API, /mcp",
+      "pos": [
+        920,
+        300
+      ],
+      "size": [
+        170,
+        70
+      ]
+    },
+    {
+      "id": "data",
+      "type": "database",
+      "label": "/data",
+      "sublabel": "hub.db + books/",
+      "pos": [
+        1230,
+        470
+      ],
+      "size": [
+        150,
+        60
+      ]
+    },
+    {
+      "id": "reader",
+      "type": "external",
+      "label": "Readers",
+      "sublabel": "public / org / restricted",
+      "pos": [
+        40,
+        320
+      ],
+      "size": [
+        170,
+        60
+      ]
+    },
+    {
+      "id": "agents",
+      "type": "external",
+      "label": "Agents",
+      "sublabel": "MCP clients",
+      "pos": [
+        340,
+        320
+      ],
+      "size": [
+        160,
+        60
+      ]
+    },
+    {
+      "id": "entra",
+      "type": "external",
+      "label": "Entra ID",
+      "sublabel": "who is reading",
+      "pos": [
+        1230,
+        120
+      ],
+      "size": [
+        150,
+        60
+      ]
+    },
+    {
+      "id": "llm",
+      "type": "external",
+      "label": "LLM provider",
+      "sublabel": "shared key",
+      "pos": [
+        1230,
+        300
+      ],
+      "size": [
+        150,
+        60
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "id": "author-repo",
+      "from": "author",
+      "to": "repo",
+      "label": "commit site/",
+      "variant": "emphasis"
+    },
+    {
+      "id": "repo-ci",
+      "from": "repo",
+      "to": "ci",
+      "label": "push / PR / tag",
+      "variant": "emphasis"
+    },
+    {
+      "id": "ci-hub",
+      "from": "ci",
+      "to": "hub",
+      "label": "bundle (OIDC)",
+      "variant": "security"
+    },
+    {
+      "id": "reader-hub",
+      "from": "reader",
+      "to": "hub",
+      "label": "read, search, Ask AI",
+      "variant": "emphasis"
+    },
+    {
+      "id": "agents-hub",
+      "from": "agents",
+      "to": "hub",
+      "label": "query tools"
+    },
+    {
+      "id": "engine-hub",
+      "from": "engine",
+      "to": "hub",
+      "label": "reused modules",
+      "variant": "dashed"
+    },
+    {
+      "id": "hub-entra",
+      "from": "hub",
+      "to": "entra",
+      "label": "sign-in"
+    },
+    {
+      "id": "hub-llm",
+      "from": "hub",
+      "to": "llm",
+      "label": "proxy + quota",
+      "variant": "dashed"
+    },
+    {
+      "id": "hub-data",
+      "from": "hub",
+      "to": "data",
+      "label": "store"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Publish",
+      "items": [
+        "CI pushes a built bundle",
+        "The hub never builds books"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "Read",
+      "items": [
+        "canRead decides every route",
+        "No access = 404"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "Reuse",
+      "items": [
+        "Bundle schema, query engine, MCP, portal from ReDocs"
+      ]
+    }
+  ]
+}

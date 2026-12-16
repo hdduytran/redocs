@@ -1,0 +1,255 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "redocs-hub/hub-config.schema.json",
+  "title": "ReDocs hub configuration (hub.yaml)",
+  "type": "object",
+  "required": [
+    "publicUrl"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "publicUrl": {
+      "type": "string",
+      "pattern": "^https?://[^/\\s]+/?$",
+      "description": "Origin readers use, e.g. https://docs.acme.dev. Also the audience CI OIDC tokens must carry."
+    },
+    "booksHost": {
+      "type": "string",
+      "pattern": "^https?://[^/\\s]+/?$",
+      "description": "Optional separate origin that serves /b/* so book scripts never run on the hub origin."
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120,
+      "description": "Portal title. Default Documentation."
+    },
+    "dataDir": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Volume with hub.db, books/ and backups/. Default /data."
+    },
+    "listen": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "host": {
+          "type": "string",
+          "minLength": 1
+        },
+        "port": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 65535
+        }
+      }
+    },
+    "trustProxy": {
+      "description": "Trust X-Forwarded-For/-Host/-Proto from these proxies: true (any), a hop count, or a list of proxy IPs/CIDRs. Default false: the client IP is the TCP peer.",
+      "oneOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "integer",
+          "minimum": 1
+        },
+        {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "pattern": "^[0-9A-Fa-f:.]+(/[0-9]{1,3})?$"
+          }
+        }
+      ]
+    },
+    "auth": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "mode": {
+          "enum": [
+            "entra",
+            "none"
+          ]
+        },
+        "entra": {
+          "type": "object",
+          "required": [
+            "tenantId",
+            "clientId"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "tenantId": {
+              "type": "string",
+              "minLength": 1
+            },
+            "clientId": {
+              "type": "string",
+              "minLength": 1
+            },
+            "clientSecretEnv": {
+              "type": "string",
+              "pattern": "^[A-Z_][A-Z0-9_]*$",
+              "description": "Environment variable holding the client secret. Default REDOCS_HUB_ENTRA_CLIENT_SECRET."
+            },
+            "authority": {
+              "type": "string",
+              "pattern": "^https?://",
+              "description": "Issuer URL override (sovereign clouds, tests). Default https://login.microsoftonline.com/<tenantId>/v2.0."
+            }
+          }
+        }
+      }
+    },
+    "admins": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/email"
+      }
+    },
+    "teams": {
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/$defs/teamName"
+      },
+      "additionalProperties": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/email"
+        }
+      }
+    },
+    "ci": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "trustedIssuers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "kind",
+              "issuer"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "enum": [
+                  "github",
+                  "gitlab"
+                ]
+              },
+              "issuer": {
+                "type": "string",
+                "pattern": "^https?://"
+              },
+              "host": {
+                "type": "string",
+                "minLength": 1,
+                "description": "Forge host used in repo keys. Default: github.com for the GitHub cloud issuer, else the issuer host."
+              },
+              "jwksUri": {
+                "type": "string",
+                "pattern": "^https?://",
+                "description": "Skip OIDC discovery and use this JWKS URL."
+              },
+              "namespaces": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^[^/\\s]+(/[^/\\s]+)*$"
+                },
+                "description": "Owners/groups allowed to publish (e.g. acme or platform/docs). Empty or absent: any repo the issuer signs for."
+              }
+            }
+          }
+        },
+        "latestRefs": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "pattern": "^(default-branch|refs/[^\\s]+)$"
+          },
+          "description": "CI refs (with * wildcards) that may move a book's latest alias; default-branch = the first branch that moved it. Default [default-branch, refs/tags/*]."
+        }
+      }
+    },
+    "autoRegister": {
+      "type": "boolean",
+      "description": "First publish of an unknown book id registers it to the publishing repo. Default true."
+    },
+    "limits": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "maxUploadBytes": {
+          "type": "integer",
+          "minimum": 1024
+        },
+        "maxUnpackedBytes": {
+          "type": "integer",
+          "minimum": 1024
+        },
+        "maxEntries": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "llm": {
+      "type": "object",
+      "description": "Shared LLM proxy settings; validated by lib/llm/llm-proxy-config.mjs."
+    },
+    "backup": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "dir": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Where backups are written. Default <dataDir>/backups."
+        },
+        "intervalHours": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Take a backup in-process every N hours. Absent: only `redocs-hub backup`."
+        },
+        "keep": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Scheduled backups to keep. Default 7."
+        }
+      }
+    },
+    "retention": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "prPreviewDays": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Delete pr-<n> aliases not updated for this many days. Default 30."
+        },
+        "unaliasedVersionDays": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Delete versions no alias points at once they are this many days old. Default 7."
+        }
+      }
+    }
+  },
+  "$defs": {
+    "email": {
+      "type": "string",
+      "pattern": "^[^@\\s]+@[^@\\s]+$"
+    },
+    "teamName": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]*$"
+    }
+  }
+}

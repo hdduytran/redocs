@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en" data-milestone="v1">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="generator" content="ReDocs">
+<title>Decision: one container, SQLite, no groups · ReDocs Hub System Design Book (v1 (ReDocs 0.5.0))</title>
+<script>try{var t=localStorage.getItem('redocs-theme');if(t)document.documentElement.dataset.theme=t;}catch(e){}</script>
+<script>try{var w=Number(localStorage.getItem('redocs-chat-width'));if(w>0)document.documentElement.style.setProperty('--rd-chat-width',w+'px');var c=JSON.parse(sessionStorage.getItem("redocs-chat-state:redocs-hub")||'null');if(c&&c.open&&!/[?&]embed=1/.test(location.search))document.documentElement.classList.add('rd-chat-open');}catch(e){}</script>
+<link rel="stylesheet" href="../../_redocs/redocs.css">
+</head>
+<body>
+<a class="rd-skip" href="#rd-main">Skip to content</a>
+<header class="rd-header">
+  <button class="rd-menu" type="button" aria-controls="rd-nav" aria-expanded="false" aria-label="Toggle navigation">☰</button>
+  <a class="rd-brand" href="../index.html">ReDocs Hub System Design Book</a>
+  <nav class="rd-milestones" aria-label="Milestones"><ul><li><a class="rd-ms rd-ms--current is-active" href="simple-single-container.html" aria-current="true" title="The hub as first built: one container, SQLite, Entra ID or no sign-in, CI publishing from GitHub and GitLab.">v1 (ReDocs 0.5.0)</a></li></ul></nav>
+  <div class="rd-search" role="search">
+    <label class="rd-visually-hidden" for="rd-search-input">Search this book</label>
+    <input id="rd-search-input" type="search" placeholder="Search…" autocomplete="off" data-base="../" aria-controls="rd-search-results">
+    <ul id="rd-search-results" class="rd-search__results" role="listbox" hidden></ul>
+  </div>
+  <button class="rd-theme" type="button" aria-label="Toggle dark mode">◐</button>
+  <button class="rd-chat-toggle" type="button" aria-controls="rd-chat" aria-expanded="false" hidden>✦ Ask AI</button>
+</header>
+<div class="rd-layout">
+<nav class="rd-nav" id="rd-nav" aria-label="Book contents"><ul><li class="rd-nav__chapter"><span class="rd-nav__chapter-title">Vision</span><ul><li><a href="../vision/why.html">Why this system exists</a></li></ul></li><li class="rd-nav__chapter"><span class="rd-nav__chapter-title">Overview</span><ul><li><a href="../overview/system-context.html">System context</a></li></ul></li><li class="rd-nav__chapter"><span class="rd-nav__chapter-title">Services</span><ul><li><a href="../services/overview.html">Services</a></li></ul></li><li class="rd-nav__chapter"><span class="rd-nav__chapter-title">Flows</span><ul><li><a href="../flows/overview.html">Key flows</a></li><li><a href="../flows/publish.html">Publish a book from CI</a></li><li><a href="../flows/read-and-access.html">Read a book: sign-in and access</a></li><li><a href="../flows/ask-ai.html">Ask AI through the hub</a></li></ul></li><li class="rd-nav__chapter"><span class="rd-nav__chapter-title">Deployment</span><ul><li><a href="../network/topology.html">Deployment</a></li><li><a href="../network/operate.html">Operate: backup, restore, retention</a></li></ul></li><li class="rd-nav__chapter"><span class="rd-nav__chapter-title">Data</span><ul><li><a href="../data/storage.html">Data and storage</a></li></ul></li><li class="rd-nav__chapter"><span class="rd-nav__chapter-title">Decisions</span><ul><li><a href="simple-single-container.html" aria-current="page" class="is-active">Decision: one container, SQLite, no groups</a></li></ul></li><li class="rd-nav__chapter"><span class="rd-nav__chapter-title">Catalog</span><ul><li><a href="../catalog/index.html">All entities</a></li><li><a href="../catalog/datastore.html">datastore</a></li><li><a href="../catalog/integration.html">integration</a></li><li><a href="../catalog/network-zone.html">network-zone</a></li><li><a href="../catalog/service.html">service</a></li></ul></li></ul></nav>
+<main id="rd-main" class="rd-main" tabindex="-1">
+  <div class="rd-context"><span class="rd-badge rd-badge--ms rd-badge--current">v1 (ReDocs 0.5.0) · current</span><span class="rd-kind">decision</span><div class="rd-copy" data-rd-copy hidden>
+  <button type="button" class="rd-copy__main" data-rd-copy-action="path-content" title="Copy page path and content for an AI">⧉ Copy for AI</button>
+  <button type="button" class="rd-copy__toggle" aria-haspopup="true" aria-expanded="false" aria-label="More copy options">▾</button>
+  <ul class="rd-copy__menu" role="menu" hidden>
+    <li role="none"><button role="menuitem" type="button" data-rd-copy-action="path-content">Path + content (Markdown)</button></li>
+    <li role="none"><button role="menuitem" type="button" data-rd-copy-action="ai-context">AI context block</button></li>
+    <li role="none"><button role="menuitem" type="button" data-rd-copy-action="content">Content only</button></li>
+    <li role="none"><button role="menuitem" type="button" data-rd-copy-action="path">Path only (page: ref)</button></li>
+    <li role="none"><button role="menuitem" type="button" data-rd-copy-action="citation">Citation link</button></li>
+    <li role="none"><button role="menuitem" type="button" data-rd-copy-action="deep-link">Deep link (file://)</button></li>
+  </ul>
+  <span class="rd-copy__status" role="status" aria-live="polite"></span>
+</div></div>
+  
+  <article class="rd-article">
+<h1 id="decision-one-container-sqlite-no-groups">Decision: one container, SQLite, no groups</h1>
+<h2 id="context">Context</h2>
+<p>The hub must host many books for one organization, from GitHub and GitLab, with sign-in and per-book access, and be easy to run.</p>
+<h2 id="decision">Decision</h2>
+<ul>
+<li><strong>One container, one volume.</strong> Node 24 + Fastify, SQLite through the built-in <code>node:sqlite</code>, books on the filesystem. One replica.</li>
+<li><strong>Azure AD only identifies the reader.</strong> Teams and admins are emails in <code>hub.yaml</code>; no group claims, no Microsoft Graph, no app roles.</li>
+<li><strong>No sign-in is a supported mode</strong> (<code>auth.mode: none</code>) for internal networks.</li>
+<li><strong>CI pushes, the hub never builds.</strong> No webhooks or GitHub App: the book's pipeline uploads a bundle it already built.</li>
+<li><strong>No infrastructure code.</strong> No Terraform, Bicep, Helm, Postgres, object storage or external cache.</li>
+</ul>
+<h2 id="consequences">Consequences</h2>
+<ul>
+<li>One writer: scale is one process, enough for hundreds of books and thousands of readers.</li>
+<li>Losing the volume loses everything, so backups (<code>redocs-hub backup</code>, <code>backup.intervalHours</code>) are part of operating it.</li>
+<li>Membership changes are a <code>hub.yaml</code> edit, reloaded without restart.</li>
+</ul>
+<h2 id="rejected">Rejected</h2>
+<p>Postgres + object storage + Helm (more to run than the problem needs); Azure AD groups via Graph (needs directory permissions); a hub that builds books from source (runs book code on the server).</p>
+
+  </article>
+  <footer class="rd-page-footer"><dl class="rd-meta"><dt>Status</dt><dd>draft</dd><dt>Updated</dt><dd>2026-12-04</dd></dl></footer>
+  <section class="rd-comments" aria-label="Comments"><h2 class="rd-comments__title">Comments</h2><p class="rd-muted">No comments yet. Add one with <code>redocs comment &lt;book&gt; &lt;page-id&gt; --author "..." --body "..."</code> and commit it.</p></section>
+  <p class="rd-credit">Built with <a href="https://github.com/hdduytran/redocs" target="_blank" rel="noopener">ReDocs</a> · host every book of your organization in one place with <a href="https://github.com/hdduytran/redocs/tree/main/hub" target="_blank" rel="noopener">ReDocs Hub</a></p>
+</main>
+<aside class="rd-toc" aria-label="On this page"><p class="rd-toc__title">On this page</p><ul><li class="rd-toc__l2"><a href="#context">Context</a></li><li class="rd-toc__l2"><a href="#decision">Decision</a></li><li class="rd-toc__l2"><a href="#consequences">Consequences</a></li><li class="rd-toc__l2"><a href="#rejected">Rejected</a></li></ul></aside>
+</div>
+<script type="application/json" id="rd-copy-meta">{"pageRef":"page:decisions/simple-single-container","title":"Decision: one container, SQLite, no groups","milestone":"v1","kind":"decision","entities":[],"bookTitle":"ReDocs Hub System Design Book","sourceFormat":"md"}</script>
+<script type="text/plain" id="rd-copy-source"># Decision: one container, SQLite, no groups
+
+## Context
+
+The hub must host many books for one organization, from GitHub and GitLab, with sign-in and per-book access, and be easy to run.
+
+## Decision
+
+- **One container, one volume.** Node 24 + Fastify, SQLite through the built-in `node:sqlite`, books on the filesystem. One replica.
+- **Azure AD only identifies the reader.** Teams and admins are emails in `hub.yaml`; no group claims, no Microsoft Graph, no app roles.
+- **No sign-in is a supported mode** (`auth.mode: none`) for internal networks.
+- **CI pushes, the hub never builds.** No webhooks or GitHub App: the book&#39;s pipeline uploads a bundle it already built.
+- **No infrastructure code.** No Terraform, Bicep, Helm, Postgres, object storage or external cache.
+
+## Consequences
+
+- One writer: scale is one process, enough for hundreds of books and thousands of readers.
+- Losing the volume loses everything, so backups (`redocs-hub backup`, `backup.intervalHours`) are part of operating it.
+- Membership changes are a `hub.yaml` edit, reloaded without restart.
+
+## Rejected
+
+Postgres + object storage + Helm (more to run than the problem needs); Azure AD groups via Graph (needs directory permissions); a hub that builds books from source (runs book code on the server).
+</script>
+<script src="../search-index.js"></script>
+<script src="../../_redocs/redocs.js"></script>
+<aside id="rd-chat" class="rd-chat" aria-labelledby="rd-chat-title" hidden>
+  <div class="rd-chat__resize" role="separator" aria-orientation="vertical" aria-label="Resize chat panel (arrow keys)" tabindex="0"></div>
+  <div class="rd-chat__head">
+    <h2 id="rd-chat-title" class="rd-chat__title">Ask this book</h2>
+    <button type="button" class="rd-chat__history-btn" aria-pressed="false" aria-controls="rd-chat-history">History</button>
+    <button type="button" class="rd-chat__new">New chat</button>
+    <button type="button" class="rd-chat__expand" aria-pressed="false" aria-label="Widen chat panel" title="Widen / narrow">⇔</button>
+    <button type="button" class="rd-chat__close" aria-label="Close chat">×</button>
+  </div>
+  <details class="rd-chat__settings">
+    <summary>Model settings</summary>
+    <label>Provider <select name="provider"><option value="anthropic">Anthropic (your API key)</option><option value="openai-compatible">OpenAI-compatible (vLLM, Ollama, LM Studio, gateway)</option></select></label>
+    <label>Endpoint <input name="endpoint" type="url" autocomplete="off" spellcheck="false" placeholder="http://host:8000 or …/v1/chat/completions"></label>
+    <div class="rd-chat__model">
+      <label for="rd-chat-model">Model</label>
+      <div class="rd-chat__model-row"><select id="rd-chat-model" name="model"></select><button type="button" class="rd-chat__models-refresh" aria-label="Reload models from the endpoint" title="Reload models (GET /v1/models)">↻</button></div>
+      <span class="rd-chat__models-status rd-muted" role="status" aria-live="polite"></span>
+    </div>
+    <label>API key <input name="key" type="password" autocomplete="off" spellcheck="false"></label>
+    <label class="rd-chat__check"><input name="remember" type="checkbox"> Remember the key on this device</label>
+    <label class="rd-chat__check"><input name="stream" type="checkbox" checked> Stream replies as they are written</label>
+  </details>
+  <section id="rd-chat-history" class="rd-chat__history" aria-label="Chat history" hidden>
+    <div class="rd-chat__history-bar">
+      <label class="rd-visually-hidden" for="rd-chat-history-filter">Filter conversations</label>
+      <input id="rd-chat-history-filter" type="search" placeholder="Filter conversations…" autocomplete="off">
+      <button type="button" class="rd-chat__history-clear">Clear all</button>
+    </div>
+    <ul class="rd-chat__history-list"></ul>
+    <p class="rd-chat__history-note rd-muted">Conversations are saved in this browser only.</p>
+  </section>
+  <div class="rd-chat__log" role="log" aria-live="polite" aria-label="Conversation"></div>
+  <div class="rd-chat__status" role="status" aria-live="polite" hidden><span class="rd-chat__dots" aria-hidden="true"><span></span><span></span><span></span></span><span class="rd-chat__status-text"></span><span class="rd-chat__elapsed"></span></div>
+  <form class="rd-chat__form">
+    <label class="rd-visually-hidden" for="rd-chat-input">Your question</label>
+    <textarea id="rd-chat-input" rows="3" placeholder="Ask about this system… (Enter to send, Shift+Enter for a new line)"></textarea>
+    <div class="rd-chat__actions"><button type="submit" class="rd-chat__send">Send</button><button type="button" class="rd-chat__stop" hidden>Stop</button></div>
+  </form>
+  <p class="rd-chat__privacy rd-muted"></p>
+</aside>
+<script type="application/json" id="rd-chat-config">{"page":"page:decisions/simple-single-container","base":"../"}</script>
+<script src="../agent-index.js"></script>
+<script src="../../_redocs/redocs-query.js"></script>
+<script src="../../_redocs/redocs-chat-stream.js"></script>
+<script src="../../_redocs/redocs-chat-agent.js"></script>
+<script src="../../_redocs/redocs-chat-store.js"></script>
+<script src="../../_redocs/markdown-it.min.js"></script>
+<script src="../../_redocs/redocs-chat-render.js"></script>
+<script src="../../_redocs/redocs-chat.js"></script>
+</body>
+</html>

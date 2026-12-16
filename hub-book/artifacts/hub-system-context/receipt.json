@@ -1,0 +1,23 @@
+{
+  "ok": true,
+  "artifactId": "hub-system-context",
+  "plugin": "archify",
+  "pluginVersion": "3.0.1",
+  "options": {
+    "type": "architecture"
+  },
+  "inputHash": "sha256:f1a961edcdd0b1f13c2bb19ed06420d8f7bf60cb8c49a8a46ab4ec6e34f47e73",
+  "output": "hub-system-context.html",
+  "title": "ReDocs Hub: system context",
+  "pluginReceipt": {
+    "status": "pass",
+    "gates": {
+      "validate": "pass",
+      "deliver": "pass",
+      "check": "pass",
+      "browser-check": "pass"
+    },
+    "diagnostics": [],
+    "visualReviewRecommendation": true
+  }
+}

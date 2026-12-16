@@ -201,6 +201,21 @@ export const MIGRATIONS = [
       },
     ],
   },
+  {
+    version: '0.5.0',
+    date: '2026-12-04',
+    summary: 'Collections and the ReDocs hub: pack --bundle, publish, ci --hub, collection build; chat uses a hub\'s shared model when served by one.',
+    steps: [
+      {
+        id: 'collection-for-hub',
+        kind: 'optional',
+        title: 'Optional: add a "collection" block (team, tags, owners, access) to book.json to publish to a ReDocs hub or a static collection, then `redocs ci . --hub <url>` for the publish pipeline',
+        needed(ctx) {
+          return !ctx.config.collection;
+        },
+      },
+    ],
+  },
 ];
 
 export const LATEST_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;

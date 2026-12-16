@@ -139,6 +139,21 @@ test('RD012: exactly one current milestone, unique ids', () => {
   assert.equal(rd012.length, 2);
 });
 
+test('RD016: restricted access with nobody listed (error), ignored teams/users (warning)', () => {
+  const dir = starterBook();
+  const rd016 = () => checkBook({ book: dir }).diagnostics.filter((d) => d.code === 'RD016');
+  editJson(path.join(dir, 'book.json'), (c) => { c.collection = { team: 'payments', access: { visibility: 'restricted', teams: [], users: [] } }; });
+  assert.deepEqual(rd016().map((d) => [d.severity, d.pointer]), [['error', '/collection/access']]);
+  editJson(path.join(dir, 'book.json'), (c) => { c.collection.access = { teams: ['payments'] }; });
+  assert.deepEqual(rd016().map((d) => d.severity), ['warning'], 'default visibility is org, so teams are ignored');
+  editJson(path.join(dir, 'book.json'), (c) => { c.collection.access = { visibility: 'restricted', users: ['bob@acme.com'] }; });
+  assert.equal(rd016().length, 0);
+  editJson(path.join(dir, 'book.json'), (c) => { c.collection.access = { visibility: 'secret' }; });
+  const result = checkBook({ book: dir });
+  assert.ok(result.diagnostics.some((d) => d.code === 'RD001' && d.pointer === '/collection/access/visibility'), 'bad shape is a schema error');
+  assert.equal(result.diagnostics.filter((d) => d.code === 'RD016').length, 0);
+});
+
 test('every rule code is documented in references/check-codes.md', () => {
   const doc = readFileSync(new URL('../../references/check-codes.md', import.meta.url), 'utf8');
   for (const code of RULE_CODES) assert.match(doc, new RegExp(`\\b${code}\\b`), `${code} missing from check-codes.md`);

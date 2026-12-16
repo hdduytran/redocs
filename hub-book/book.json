@@ -1,0 +1,91 @@
+{
+  "$schema": "redocs/book.schema.json",
+  "schemaVersion": 1,
+  "redocsVersion": "0.5.0",
+  "id": "redocs-hub",
+  "title": "ReDocs Hub System Design Book",
+  "language": "en",
+  "milestones": [
+    {
+      "id": "v1",
+      "label": "v1 (ReDocs 0.5.0)",
+      "status": "current",
+      "date": "2026-12-04",
+      "description": "The hub as first built: one container, SQLite, Entra ID or no sign-in, CI publishing from GitHub and GitLab."
+    }
+  ],
+  "chapters": [
+    {
+      "id": "vision",
+      "title": "Vision",
+      "pages": [
+        "vision/why"
+      ]
+    },
+    {
+      "id": "overview",
+      "title": "Overview",
+      "pages": [
+        "overview/system-context"
+      ]
+    },
+    {
+      "id": "services",
+      "title": "Services",
+      "pages": [
+        "services/overview"
+      ]
+    },
+    {
+      "id": "flows",
+      "title": "Flows",
+      "pages": [
+        "flows/overview",
+        "flows/publish",
+        "flows/read-and-access",
+        "flows/ask-ai"
+      ]
+    },
+    {
+      "id": "network",
+      "title": "Deployment",
+      "pages": [
+        "network/topology",
+        "network/operate"
+      ]
+    },
+    {
+      "id": "data",
+      "title": "Data",
+      "pages": [
+        "data/storage"
+      ]
+    },
+    {
+      "id": "decisions",
+      "title": "Decisions",
+      "pages": [
+        "decisions/simple-single-container"
+      ]
+    }
+  ],
+  "publish": {
+    "dir": "site"
+  },
+  "plugins": {
+    "archify": {
+      "path": "~/.kiro/crew/skills/archify"
+    }
+  },
+  "subtitle": "One server that hosts every ReDocs book of an organization as a collection",
+  "description": "The design book of the ReDocs Hub, written with ReDocs. Sources: the hub/ package and docs/deployment-guide.md in the redocs repository. The design of ReDocs itself is in the ReDocs System Design Book.",
+  "collection": {
+    "tags": [
+      "redocs",
+      "hub"
+    ],
+    "access": {
+      "visibility": "public"
+    }
+  }
+}

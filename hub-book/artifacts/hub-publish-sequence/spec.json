@@ -1,0 +1,177 @@
+{
+  "schema_version": 1,
+  "diagram_type": "sequence",
+  "meta": {
+    "title": "ReDocs Hub: publish from CI",
+    "output": "hub-publish-sequence.html",
+    "column_fit": "spread",
+    "quality_profile": "showcase"
+  },
+  "participants": [
+    {
+      "id": "ci",
+      "type": "frontend",
+      "label": "CI job",
+      "sublabel": "hub-publish.sh"
+    },
+    {
+      "id": "issuer",
+      "type": "external",
+      "label": "CI issuer",
+      "sublabel": "GitHub / GitLab OIDC"
+    },
+    {
+      "id": "hub",
+      "type": "backend",
+      "label": "Hub API",
+      "sublabel": "/api/books"
+    },
+    {
+      "id": "verify",
+      "type": "security",
+      "label": "CI identity",
+      "sublabel": "iss, aud, namespace"
+    },
+    {
+      "id": "store",
+      "type": "database",
+      "label": "Book store",
+      "sublabel": "books/"
+    },
+    {
+      "id": "db",
+      "type": "database",
+      "label": "hub.db",
+      "sublabel": "versions, aliases"
+    }
+  ],
+  "segments": [
+    {
+      "from": 150,
+      "to": 215,
+      "label": "Token"
+    },
+    {
+      "from": 230,
+      "to": 470,
+      "label": "Upload version"
+    },
+    {
+      "from": 480,
+      "to": 580,
+      "label": "Move alias"
+    }
+  ],
+  "messages": [
+    {
+      "id": "token",
+      "from": "ci",
+      "to": "issuer",
+      "y": 165,
+      "label": "request OIDC token (aud = hub)",
+      "variant": "security"
+    },
+    {
+      "id": "jwt",
+      "from": "issuer",
+      "to": "ci",
+      "y": 200,
+      "label": "JWT",
+      "variant": "return"
+    },
+    {
+      "id": "put",
+      "from": "ci",
+      "to": "hub",
+      "y": 245,
+      "label": "PUT versions/<sourceHash>",
+      "variant": "emphasis"
+    },
+    {
+      "id": "check",
+      "from": "hub",
+      "to": "verify",
+      "y": 280,
+      "label": "verify JWT",
+      "variant": "security"
+    },
+    {
+      "id": "jwks",
+      "from": "verify",
+      "to": "issuer",
+      "y": 315,
+      "label": "JWKS",
+      "variant": "dashed"
+    },
+    {
+      "id": "ok",
+      "from": "verify",
+      "to": "hub",
+      "y": 350,
+      "label": "repo owns book id",
+      "variant": "return"
+    },
+    {
+      "id": "unzip",
+      "from": "hub",
+      "to": "store",
+      "y": 385,
+      "label": "safe unzip + rename",
+      "variant": "default"
+    },
+    {
+      "id": "row",
+      "from": "hub",
+      "to": "db",
+      "y": 420,
+      "label": "insert version",
+      "variant": "default"
+    },
+    {
+      "id": "created",
+      "from": "hub",
+      "to": "ci",
+      "y": 455,
+      "label": "201 (200 if same hash)",
+      "variant": "return"
+    },
+    {
+      "id": "alias",
+      "from": "ci",
+      "to": "hub",
+      "y": 495,
+      "label": "PUT aliases/latest | v* | pr-n",
+      "variant": "emphasis"
+    },
+    {
+      "id": "refs",
+      "from": "hub",
+      "to": "db",
+      "y": 530,
+      "label": "check latestRefs, set alias",
+      "variant": "default"
+    },
+    {
+      "id": "done",
+      "from": "hub",
+      "to": "ci",
+      "y": 565,
+      "label": "200 + read URL",
+      "variant": "return"
+    }
+  ],
+  "activations": [
+    {
+      "participant": "hub",
+      "from": 245,
+      "to": 455,
+      "type": "backend"
+    },
+    {
+      "participant": "hub",
+      "from": 495,
+      "to": 565,
+      "type": "backend"
+    }
+  ]
+}

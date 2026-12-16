@@ -73,10 +73,33 @@
         "maxTokens": { "type": "integer", "minimum": 256, "maximum": 16384 },
         "stream": { "type": "boolean", "description": "Stream replies token by token (default true; readers can turn it off)." }
       }
-    }
+    },
+    "collection": { "$ref": "#/$defs/collection" }
   },
   "$defs": {
     "slug": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$" },
-    "pageId": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*(/[a-z0-9][a-z0-9-]*)*$" }
+    "pageId": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*(/[a-z0-9][a-z0-9-]*)*$" },
+    "teamName": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$", "description": "A team defined in the hub's hub.yaml (team -> member emails). Not an Azure AD group." },
+    "email": { "type": "string", "pattern": "^[^@\\s]+@[^@\\s]+$" },
+    "collection": {
+      "type": "object",
+      "description": "How the book appears in a ReDocs collection or hub: grouping, owners and who may read it. Optional; without it a hub treats the book as visibility 'org'. Shared by redocs-bundle.json.",
+      "additionalProperties": false,
+      "properties": {
+        "team": { "type": "string", "minLength": 1, "description": "Owning team, used to group the book in the catalog." },
+        "tags": { "type": "array", "uniqueItems": true, "items": { "type": "string", "minLength": 1 } },
+        "owners": { "type": "array", "uniqueItems": true, "description": "Who answers for the book: emails or team:<name>.", "items": { "type": "string", "pattern": "^(team:[a-z0-9][a-z0-9-]*|[^@\\s]+@[^@\\s]+)$" } },
+        "access": {
+          "type": "object",
+          "description": "Who may read the book on a hub. public: anyone, no sign-in. org (default): any signed-in user (anyone when the hub runs auth.mode none). restricted: only the listed teams and users.",
+          "additionalProperties": false,
+          "properties": {
+            "visibility": { "enum": ["public", "org", "restricted"], "default": "org" },
+            "teams": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/teamName" }, "description": "Hub team names; only used with visibility restricted." },
+            "users": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/email" }, "description": "Emails/UPNs; only used with visibility restricted." }
+          }
+        }
+      }
+    }
   }
 }

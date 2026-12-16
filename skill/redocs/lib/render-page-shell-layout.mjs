@@ -165,6 +165,15 @@ function commentThread(comments) {
  * @param {string} [o.sourceFormat] 'md' | 'html' | 'none'
  * @param {import('./load-book-from-directory.mjs').Comment[]} [o.comments] review thread for this page
  */
+// Every generated page credits the tool and points readers to the hub. Plain links only (RD009 allows
+// <a href>), so the book still loads nothing remote and works over file://.
+export const REDOCS_REPO_URL = 'https://github.com/hdduytran/redocs';
+export const REDOCS_HUB_URL = 'https://github.com/hdduytran/redocs/tree/main/hub';
+
+function creditLine() {
+  return `<p class="rd-credit">Built with <a href="${REDOCS_REPO_URL}" target="_blank" rel="noopener">ReDocs</a> · host every book of your organization in one place with <a href="${REDOCS_HUB_URL}" target="_blank" rel="noopener">ReDocs Hub</a></p>`;
+}
+
 export function renderShell(o) {
   const { book, milestone, outFile } = o;
   const m = book.milestones.find((x) => x.id === milestone);
@@ -232,6 +241,7 @@ ${o.bodyHtml}
   </article>
   ${o.footerHtml ? `<footer class="rd-page-footer">${o.footerHtml}</footer>` : ''}
   ${comments}
+  ${creditLine()}
 </main>
 ${o.wide ? '' : toc(o.headings)}
 </div>

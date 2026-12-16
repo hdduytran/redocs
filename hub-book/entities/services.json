@@ -1,0 +1,22 @@
+[
+  {
+    "id": "svc:hub-server",
+    "type": "service",
+    "name": "Hub server"
+  },
+  {
+    "id": "svc:redocs-cli",
+    "type": "service",
+    "name": "ReDocs CLI"
+  },
+  {
+    "id": "svc:hub-publish-script",
+    "type": "service",
+    "name": "CI publish script"
+  },
+  {
+    "id": "svc:reverse-proxy",
+    "type": "service",
+    "name": "Reverse proxy (TLS)"
+  }
+]

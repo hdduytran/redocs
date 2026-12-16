@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": { "title": "ReDocs Hub: deployment", "output": "hub-deployment.html", "quality_profile": "showcase" },
+  "components": [
+    { "id": "reader", "type": "external", "label": "Readers", "sublabel": "browser", "pos": [40, 120], "size": [150, 60] },
+    { "id": "agent", "type": "external", "label": "Agents", "sublabel": "/mcp + read token", "pos": [40, 250], "size": [150, 60] },
+    { "id": "gh", "type": "external", "label": "GitHub Actions", "sublabel": "book pipeline", "pos": [40, 400], "size": [150, 60] },
+    { "id": "gl", "type": "external", "label": "GitLab CI", "sublabel": "book pipeline", "pos": [40, 530], "size": [150, 60] },
+    { "id": "proxy", "type": "security", "label": "Reverse proxy", "sublabel": "TLS, trustProxy", "pos": [300, 320], "size": [160, 64] },
+    { "id": "hub", "type": "backend", "label": "Hub server", "sublabel": "node:24-slim :8080", "pos": [560, 320], "size": [170, 64] },
+    { "id": "db", "type": "database", "label": "hub.db", "sublabel": "SQLite WAL", "pos": [830, 180], "size": [150, 60] },
+    { "id": "books", "type": "database", "label": "books/", "sublabel": "immutable versions", "pos": [830, 330], "size": [150, 60] },
+    { "id": "backups", "type": "database", "label": "backups/", "sublabel": ".tar.gz", "pos": [830, 480], "size": [150, 60] },
+    { "id": "entra", "type": "external", "label": "Entra ID", "sublabel": "sign-in (optional)", "pos": [1090, 150], "size": [160, 60] },
+    { "id": "jwks", "type": "external", "label": "CI issuers", "sublabel": "OIDC JWKS", "pos": [1090, 330], "size": [160, 60] },
+    { "id": "llm", "type": "external", "label": "LLM provider", "sublabel": "optional shared key", "pos": [1090, 500], "size": [160, 60] }
+  ],
+  "boundaries": [
+    { "kind": "region", "label": "Edge", "wraps": ["proxy"] },
+    { "kind": "region", "label": "One container + /data volume", "wraps": ["hub", "db", "books", "backups"] }
+  ],
+  "connections": [
+    { "id": "reader-proxy", "from": "reader", "to": "proxy", "label": "HTTPS", "variant": "emphasis" },
+    { "id": "agent-proxy", "from": "agent", "to": "proxy", "label": "MCP / API" },
+    { "id": "gh-proxy", "from": "gh", "to": "proxy", "label": "PUT bundle (OIDC)", "variant": "security" },
+    { "id": "gl-proxy", "from": "gl", "to": "proxy", "label": "PUT bundle (OIDC)", "variant": "security" },
+    { "id": "proxy-hub", "from": "proxy", "to": "hub", "label": "HTTP", "variant": "emphasis" },
+    { "id": "hub-db", "from": "hub", "to": "db", "label": "metadata" },
+    { "id": "hub-books", "from": "hub", "to": "books", "label": "store / serve" },
+    { "id": "hub-backups", "from": "hub", "to": "backups", "label": "backup", "variant": "dashed" },
+    { "id": "hub-entra", "from": "hub", "to": "entra", "label": "OIDC + PKCE" },
+    { "id": "hub-jwks", "from": "hub", "to": "jwks", "label": "verify CI token", "variant": "security" },
+    { "id": "hub-llm", "from": "hub", "to": "llm", "label": "Ask AI proxy", "variant": "dashed" }
+  ],
+  "cards": [
+    { "dot": "cyan", "title": "1. Entra ID", "items": ["App registration, single tenant", "Redirect URI <publicUrl>/auth/callback", "Skip with auth.mode: none"] },
+    { "dot": "emerald", "title": "2. Run", "items": ["docker build -f hub/Dockerfile .", "docker run -v hub-data:/data + hub.yaml", "One replica only"] },
+    { "dot": "rose", "title": "3. Edge", "items": ["TLS on the reverse proxy", "trustProxy = proxy addresses"] },
+    { "dot": "slate", "title": "4. Books", "items": ["redocs ci . --hub <url>", "Push: book at /b/<id>/latest/"] }
+  ]
+}

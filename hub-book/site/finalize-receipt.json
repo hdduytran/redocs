@@ -1,0 +1,29 @@
+{
+  "ok": true,
+  "command": "finalize",
+  "redocsVersion": "0.5.0",
+  "checks": {
+    "ok": true,
+    "errors": 0,
+    "warnings": 2
+  },
+  "build": {
+    "dist": "dist",
+    "milestones": [
+      "v1"
+    ],
+    "pages": 17,
+    "distHash": "sha256:5bb4d2eb7b6a1c34196ad388a03fe6abd8a1619208584b5a965a24a85d7351b8",
+    "sourceHash": "sha256:f52f5c6c501e2c3e13edf024bb6fe62b5cd9edbc3aa254713c49875f7feb65db"
+  },
+  "browser": {
+    "status": "passed",
+    "chrome": "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+    "pages": 18,
+    "consoleErrors": 0,
+    "failedRequests": 0,
+    "pageErrors": 0,
+    "problems": []
+  },
+  "publish": null
+}

@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "redocs/bundle.schema.json",
+  "title": "ReDocs bundle manifest (redocs-bundle.json in the site root of a bundle zip: <id>-book/redocs-bundle.json, next to index.html)",
+  "description": "Describes one built book version so a collection or hub can catalog, authorize and serve it without building. sourceHash is the version id. The collection block shares its definition with book.schema.json.",
+  "type": "object",
+  "required": ["schema", "id", "title", "redocsVersion", "sourceHash", "milestones", "entities"],
+  "additionalProperties": false,
+  "patternProperties": { "^x-": true },
+  "properties": {
+    "schema": { "const": "redocs/bundle" },
+    "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$" },
+    "title": { "type": "string", "minLength": 1 },
+    "summary": { "type": "string" },
+    "redocsVersion": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$" },
+    "sourceHash": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$", "description": "Hash of the book sources the site was built from (dist/_redocs/build.json). Identifies the version." },
+    "milestones": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["id", "current"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$" },
+          "current": { "type": "boolean" }
+        }
+      }
+    },
+    "collection": { "$ref": "book.schema.json#/$defs/collection" },
+    "source": {
+      "type": "object",
+      "description": "Where the bundle was built from. Informational for a hub; ingest trusts the CI token, not these fields.",
+      "required": ["provider"],
+      "additionalProperties": false,
+      "properties": {
+        "provider": { "enum": ["github", "gitlab", "local"] },
+        "host": { "type": "string", "minLength": 1, "description": "e.g. github.com, gitlab.com or a self-managed GitLab host." },
+        "repo": { "type": "string", "minLength": 1, "description": "owner/name or group/subgroup/name." },
+        "ref": { "type": "string", "minLength": 1 },
+        "commit": { "type": "string", "pattern": "^[0-9a-f]{7,64}$" },
+        "pr": { "type": "integer", "minimum": 1, "description": "Pull/merge request number for preview bundles." }
+      }
+    },
+    "entities": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "type", "title"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z][a-z0-9-]*:[a-z0-9][a-z0-9-]*$" },
+          "type": { "type": "string", "minLength": 1 },
+          "title": { "type": "string", "minLength": 1 }
+        }
+      }
+    }
+  }
+}

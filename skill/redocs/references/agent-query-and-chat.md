@@ -86,6 +86,11 @@ enforces this.
   current conversation and draft follow the reader across pages in `sessionStorage` for that
   tab. A question still running when the reader clicks away is lost, and the next page says so.
 
+Served by a ReDocs hub with a shared model, the panel needs no key: the hub sets
+`window.REDOCS_HOST.chat` and the agent calls the hub's same-origin proxy (`/api/llm/v1`) with the
+reader's session; *Use my own key instead* switches back to the behaviour above. See
+[collection-and-hub.md](collection-and-hub.md#host-defaults-provided-by-a-hub).
+
 The panel sends book content to an LLM provider only after the reader configures a model and
 presses Send. If the book must never offer that, set `"chat": { "enabled": false }`. The privacy
 note under the input box tells readers which host receives their question.

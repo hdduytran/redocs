@@ -1,0 +1,12 @@
+[
+  {
+    "id": "zone:edge",
+    "type": "network-zone",
+    "name": "Edge (TLS termination)"
+  },
+  {
+    "id": "zone:hub-container",
+    "type": "network-zone",
+    "name": "Hub container"
+  }
+]

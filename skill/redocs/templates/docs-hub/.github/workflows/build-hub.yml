@@ -1,0 +1,74 @@
+# Build the static ReDocs collection portal and deploy it to GitHub Pages.
+# Runs nightly, on demand, and when a book repository dispatches `redocs-book-updated`:
+#   curl -X POST -H "Authorization: Bearer $TOKEN" -H "Accept: application/vnd.github+json" \
+#     https://api.github.com/repos/<owner>/<this-repo>/dispatches -d '{"event_type":"redocs-book-updated"}'
+# Only `public` and `org` books are published; `restricted` books need a ReDocs hub.
+name: Build docs hub
+
+on:
+  schedule:
+    - cron: '17 2 * * *'
+  repository_dispatch:
+    types: [redocs-book-updated]
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [collection.json]
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: docs-hub-pages
+  cancel-in-progress: true
+
+env:
+  # The ReDocs skill used to build the portal; pin REDOCS_REF to a release tag for repeatable builds.
+  REDOCS_REPO: https://github.com/hdduytran/redocs.git
+  REDOCS_REF: main
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Install ReDocs
+        run: |
+          git clone --depth 1 --branch "$REDOCS_REF" "$REDOCS_REPO" "$RUNNER_TEMP/redocs"
+          (cd "$RUNNER_TEMP/redocs/skill/redocs" && npm ci --omit=dev)
+
+      # Private book repositories: add a secret DOCS_READ_TOKEN (fine-grained token or GitHub App
+      # token with read access to the book repos). GITHUB_TOKEN can only read this repository.
+      - name: Git credentials for private books
+        env:
+          DOCS_READ_TOKEN: ${{ secrets.DOCS_READ_TOKEN }}
+        run: |
+          if [ -n "$DOCS_READ_TOKEN" ]; then
+            git config --global url."https://x-access-token:${DOCS_READ_TOKEN}@github.com/".insteadOf "https://github.com/"
+          fi
+
+      - name: Build the portal
+        run: node "$RUNNER_TEMP/redocs/skill/redocs/bin/redocs.mjs" collection build collection.json --out public
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: public
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

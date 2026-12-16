@@ -119,9 +119,10 @@ tr.is-active td { background: var(--rd-surface-2); font-weight: 600; }
 .rd-entity-card dd, .rd-meta dd { margin: 0; }
 .rd-meta ul { margin: 0; padding-left: 1.1rem; }
 .rd-page-footer { margin-top: 3rem; padding-top: 1rem; border-top: 1px solid var(--rd-border); font-size: .92rem; }
+.rd-credit { margin-top: 2.5rem; color: var(--rd-muted, inherit); font-size: .82rem; opacity: .8; }
 
 /* Embedded mode (?embed=1, used by compare pages): page body only. */
-.rd-embedded .rd-header, .rd-embedded .rd-nav, .rd-embedded .rd-toc, .rd-embedded .rd-skip, .rd-embedded .rd-page-footer, .rd-embedded .rd-notice:has(.rd-notice__compare) { display: none !important; }
+.rd-embedded .rd-header, .rd-embedded .rd-nav, .rd-embedded .rd-toc, .rd-embedded .rd-skip, .rd-embedded .rd-page-footer, .rd-embedded .rd-credit, .rd-embedded .rd-notice:has(.rd-notice__compare) { display: none !important; }
 .rd-embedded .rd-layout { display: block; padding: 0 1rem; }
 .rd-embedded .rd-main { padding: .5rem 0; }
 

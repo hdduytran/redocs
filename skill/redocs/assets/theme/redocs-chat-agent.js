@@ -5,6 +5,11 @@
  * endpoint the reader configured, and only after they press Send. This file is the one place in
  * the built book allowed to touch the network.
  *
+ * Served by a ReDocs hub, the page may also carry window.REDOCS_HOST.chat (from the hub's
+ * /_hub/host.js): an organization LLM proxy on the same origin, authenticated by the reader's
+ * session cookie (auth: "cookie"). Without REDOCS_HOST nothing here behaves differently. A hub
+ * portal can also pass its own tools (opts.tools), which call the hub's query API.
+ *
  * No DOM access: redocs-chat.js owns the UI. Node tests drive runTurn() with a fake fetch. */
 (function (root) {
   'use strict';
@@ -38,10 +43,26 @@
     return { chat: base + tail, models: base + '/models' };
   }
 
-  /** Effective settings: reader choice > book.json chat > provider defaults. */
-  function resolveSettings(bookChat, reader) {
+  /**
+   * Effective settings: reader choice > host (REDOCS_HOST.chat) > book.json chat > provider defaults.
+   * A host proxy is used unless the reader switched to their own key (reader.ownKey); then the
+   * host is ignored entirely, so the reader's key only ever goes to the endpoint they chose.
+   */
+  function resolveSettings(bookChat, reader, hostChat) {
     var b = bookChat || {};
     var r = reader || {};
+    var h = hostChat && typeof hostChat === 'object' && hostChat.endpoint && DEFAULTS[hostChat.provider] ? hostChat : null;
+    if (h && !r.ownKey) {
+      return {
+        provider: h.provider,
+        endpoint: normalizeEndpoint(h.provider, h.endpoint).chat,
+        model: r.model || h.model || (b.provider === h.provider && b.model) || DEFAULTS[h.provider].model,
+        maxToolRounds: b.maxToolRounds || DEFAULT_ROUNDS,
+        maxTokens: b.maxTokens || DEFAULT_MAX_TOKENS,
+        stream: r.stream !== undefined ? r.stream !== false : b.stream !== false,
+        auth: h.auth === 'cookie' ? 'cookie' : 'key',
+      };
+    }
     var provider = r.provider || b.provider || 'anthropic';
     if (!DEFAULTS[provider]) provider = 'anthropic';
     var sameProvider = !b.provider || b.provider === provider;
@@ -84,8 +105,16 @@
     try { return JSON.parse(text || '{}'); } catch (e) { return {}; }
   }
 
-  async function postJson(fetchImpl, url, headers, body, signal) {
-    return requestJson(fetchImpl, url, { method: 'POST', headers: headers, body: JSON.stringify(body), signal: signal });
+  /** fetch init; credentials only for a same-origin host proxy (auth: "cookie"). */
+  function init(method, headers, body, signal, cookie) {
+    var out = { method: method, headers: headers, signal: signal };
+    if (body !== undefined) out.body = JSON.stringify(body);
+    if (cookie) out.credentials = 'same-origin';
+    return out;
+  }
+
+  async function postJson(fetchImpl, url, headers, body, signal, cookie) {
+    return requestJson(fetchImpl, url, init('POST', headers, body, signal, cookie));
   }
 
   function httpError(res, text) {
@@ -109,8 +138,8 @@
    */
   async function postStreaming(ctx, provider, url, headers, body) {
     var S = root.RedocsChatStream;
-    if (!S) return postJson(ctx.fetchImpl, url, headers, body, ctx.signal);
-    var res = await ctx.fetchImpl(url, { method: 'POST', headers: headers, body: JSON.stringify(Object.assign({}, body, { stream: true })), signal: ctx.signal });
+    if (!S) return postJson(ctx.fetchImpl, url, headers, body, ctx.signal, ctx.cookie);
+    var res = await ctx.fetchImpl(url, init('POST', headers, Object.assign({}, body, { stream: true }), ctx.signal, ctx.cookie));
     if (!res.ok) throw httpError(res, await res.text());
     var type = res.headers && res.headers.get ? res.headers.get('content-type') || '' : '';
     var acc = S.accumulator(provider, ctx.onText || function () {});
@@ -136,7 +165,7 @@
   }
 
   function send(ctx, provider, url, headers, body) {
-    return ctx.stream ? postStreaming(ctx, provider, url, headers, body) : postJson(ctx.fetchImpl, url, headers, body, ctx.signal);
+    return ctx.stream ? postStreaming(ctx, provider, url, headers, body) : postJson(ctx.fetchImpl, url, headers, body, ctx.signal, ctx.cookie);
   }
 
   function authHeaders(provider, apiKey) {
@@ -158,7 +187,7 @@
     var fetchImpl = o.fetchImpl || (root.fetch && root.fetch.bind(root));
     if (!fetchImpl) throw new Error('This browser cannot make requests');
     var url = normalizeEndpoint(s.provider, s.endpoint).models + (s.provider === 'anthropic' ? '?limit=100' : '');
-    var json = await requestJson(fetchImpl, url, { method: 'GET', headers: authHeaders(s.provider, o.apiKey), signal: o.signal });
+    var json = await requestJson(fetchImpl, url, init('GET', authHeaders(s.provider, o.apiKey), undefined, o.signal, s.auth === 'cookie'));
     var data = Array.isArray(json.data) ? json.data : Array.isArray(json.models) ? json.models : [];
     var seen = {};
     return data.map(function (m) {
@@ -183,7 +212,7 @@
           model: s.model,
           max_tokens: s.maxTokens,
           system: ctx.system,
-          tools: Q().TOOL_SPECS.map(function (t) { return { name: t.name, description: t.description, input_schema: t.input_schema }; }),
+          tools: ctx.toolSpecs.map(function (t) { return { name: t.name, description: t.description, input_schema: t.input_schema }; }),
           messages: messages,
         };
         // No tool_choice override on the last round: the preceding tool results carry a
@@ -212,7 +241,7 @@
           model: s.model,
           max_tokens: s.maxTokens,
           messages: [{ role: 'system', content: ctx.system }].concat(messages),
-          tools: Q().TOOL_SPECS.map(function (t) { return { type: 'function', function: { name: t.name, description: t.description, parameters: t.input_schema } }; }),
+          tools: ctx.toolSpecs.map(function (t) { return { type: 'function', function: { name: t.name, description: t.description, parameters: t.input_schema } }; }),
         };
         if (final) body.tool_choice = 'none';
         return send(ctx, 'openai-compatible', s.endpoint, headers, body);
@@ -237,18 +266,26 @@
   /**
    * One reader question -> answer. `messages` is the conversation so far in the provider's
    * native shape (empty for a new chat); the returned `messages` continues it.
-   * @param {{index: object, settings: object, apiKey?: string, messages?: object[], question: string,
-   *          page?: string, fetchImpl?: Function, signal?: AbortSignal, onEvent?: Function}} o
+   * `tools` (optional) replaces the in-page RedocsQuery tools: {specs: [{name, description,
+   * input_schema}], call(name, input) -> result | Promise<result>, system: string}; a hub portal
+   * uses it to run the tools through its query API. Without it, `index` is required.
+   * @param {{index?: object, settings: object, apiKey?: string, messages?: object[], question: string,
+   *          page?: string, fetchImpl?: Function, signal?: AbortSignal, onEvent?: Function,
+   *          tools?: {specs: object[], call: Function, system: string}}} o
    */
   async function runTurn(o) {
     var s = o.settings;
     var provider = PROVIDERS[s.provider];
     if (!provider) throw new Error('Unknown provider ' + s.provider);
-    var q = Q();
+    var remote = o.tools || null;
+    var q = remote ? null : Q();
+    var check = function (text) { return q ? q.citations(o.index, text) : { ok: true, invalid: 0 }; };
     var emit = o.onEvent || function () {};
     var ctx = {
-      apiKey: o.apiKey,
-      system: systemPrompt(o.index, { page: o.page }),
+      apiKey: s.auth === 'cookie' ? '' : o.apiKey,
+      cookie: s.auth === 'cookie',
+      system: remote ? remote.system : systemPrompt(o.index, { page: o.page }),
+      toolSpecs: remote ? remote.specs : q.TOOL_SPECS,
       fetchImpl: o.fetchImpl || (root.fetch && root.fetch.bind(root)),
       signal: o.signal,
       stream: s.stream !== false,
@@ -271,20 +308,30 @@
       if (!reply.calls.length || final) {
         var answer = reply.text || (texts.length ? texts[texts.length - 1] : '');
         if (final && reply.calls.length) answer = (answer ? answer + '\n\n' : '') + '(Stopped: tool budget of ' + s.maxToolRounds + ' rounds used.)';
-        return { answer: answer, messages: messages, toolCalls: toolCalls, usage: usage, citations: q.citations(o.index, answer) };
+        return { answer: answer, messages: messages, toolCalls: toolCalls, usage: usage, citations: check(answer) };
       }
       if (reply.text) emit({ type: 'thinking', text: reply.text });
-      var results = reply.calls.map(function (call) {
+      var results = [];
+      for (var c = 0; c < reply.calls.length; c += 1) {
+        var call = reply.calls[c];
         emit({ type: 'tool', name: call.name, input: call.input });
-        var result = q.dispatch(o.index, call.name, call.input);
+        var result;
+        if (remote) {
+          try { result = await remote.call(call.name, call.input); } catch (e) {
+            if (e && e.name === 'AbortError') throw e;
+            result = { ok: false, error: e && e.message ? e.message : String(e) };
+          }
+        } else {
+          result = q.dispatch(o.index, call.name, call.input);
+        }
         toolCalls.push({ name: call.name, input: call.input, ok: result.ok !== false });
         emit({ type: 'tool-done', name: call.name, ok: result.ok !== false });
-        return { ok: result.ok !== false, text: clip(JSON.stringify(result), TOOL_RESULT_CHARS) };
-      });
+        results.push({ ok: result.ok !== false, text: clip(JSON.stringify(result), TOOL_RESULT_CHARS) });
+      }
       var note = round + 1 === s.maxToolRounds ? 'Tool budget reached: answer now from what you have read, with citations.' : '';
       messages = messages.concat(provider.toolResults(reply.calls, results, note));
     }
-    return { answer: '', messages: messages, toolCalls: toolCalls, usage: usage, citations: q.citations(o.index, '') };
+    return { answer: '', messages: messages, toolCalls: toolCalls, usage: usage, citations: check('') };
   }
 
   root.RedocsChatAgent = {

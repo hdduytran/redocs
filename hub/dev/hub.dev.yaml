@@ -1,0 +1,20 @@
+# Development hub config for docker-compose.yml: sign-in and CI tokens both come from the fake
+# issuer in hub/dev/run-fake-entra-and-ci-issuer.mjs. Not for production.
+publicUrl: http://localhost:8080
+title: ReDocs hub (dev)
+dataDir: /data
+auth:
+  mode: entra
+  entra:
+    tenantId: dev-tenant
+    clientId: hub-client
+    authority: http://localhost:9400
+admins: [alice@acme.com]
+teams:
+  payments: [bob@acme.com]
+ci:
+  trustedIssuers:
+    - kind: github
+      issuer: http://localhost:9400
+      host: github.com
+      namespaces: [acme]

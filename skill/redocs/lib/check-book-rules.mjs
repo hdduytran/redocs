@@ -11,15 +11,17 @@
 // RD013 comment references a missing page, anchor or reply target
 // RD014 book written with an older (warning) or newer (error) ReDocs than this skill
 // RD015 published site (book.json publish.dir) is stale or missing vs the current sources (warning)
+// RD016 collection.access: restricted with nobody listed (error), teams/users ignored (warning)
 
 import { existsSync, readdirSync } from 'node:fs';
 import path from 'node:path';
+import { checkCollectionAccess } from './collection-bundle-manifest.mjs';
 import { bookVersion, compareVersions, REDOCS_VERSION } from './redocs-version.mjs';
 import { hashSources, publishDir, publishedSourceHash } from './publish-site.mjs';
 import { renderedKey } from './render-book-pages.mjs';
 import { diagnostic, sha256File } from './shared-helpers.mjs';
 
-export const RULE_CODES = ['RD000', 'RD001', 'RD002', 'RD003', 'RD004', 'RD005', 'RD006', 'RD007', 'RD008', 'RD009', 'RD010', 'RD011', 'RD012', 'RD013', 'RD014', 'RD015'];
+export const RULE_CODES = ['RD000', 'RD001', 'RD002', 'RD003', 'RD004', 'RD005', 'RD006', 'RD007', 'RD008', 'RD009', 'RD010', 'RD011', 'RD012', 'RD013', 'RD014', 'RD015', 'RD016'];
 
 function ruleSkillVersion(book, out) {
   const version = bookVersion(book.config);
@@ -221,6 +223,7 @@ export function runCheckRules(book, rendered, renderDiagnostics) {
   if (!book.config) return out;
   ruleSkillVersion(book, out);
   rulePublishFreshness(book, out);
+  out.push(...checkCollectionAccess(book.config));
   ruleMilestonesAndChapters(book, out);
   ruleChapterPages(book, out);
   ruleVariants(book, out);

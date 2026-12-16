@@ -1,0 +1,23 @@
+/* Collection portal additions on top of redocs.css; colours come from the theme variables, so
+ * light and dark mode and their contrast pairs are inherited. */
+.rd-portal-search input { min-width: 16rem; }
+.rd-portal-filters { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; margin: 1rem 0; padding: .6rem .8rem; background: var(--rd-surface); border: 1px solid var(--rd-border); border-radius: var(--rd-radius); }
+.rd-portal-filters[hidden] { display: none; }
+.rd-portal-filters select, .rd-portal-search-form input, .rd-portal-search-form select, .rd-portal-search-form button { font: inherit; color: var(--rd-text); background: var(--rd-bg); border: 1px solid var(--rd-border); border-radius: var(--rd-radius); padding: .2rem .4rem; }
+.rd-portal-books { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(20rem, 1fr)); gap: 1rem; }
+.rd-portal-book { border: 1px solid var(--rd-border); border-radius: var(--rd-radius); padding: .2rem 1rem .8rem; background: var(--rd-bg); }
+.rd-portal-book[hidden] { display: none; }
+.rd-portal-book h3 { margin: .7rem 0 .3rem; font-size: 1.1rem; }
+.rd-portal-book p { margin: .3rem 0; }
+.rd-portal-book__facts { font-size: .88rem; }
+a.rd-badge { text-decoration: none; }
+.rd-portal-badge--public { border-color: var(--rd-ok); color: var(--rd-text); }
+.rd-portal-badge--org { border-color: var(--rd-accent); color: var(--rd-text); }
+.rd-portal-badge--stale { border-color: var(--rd-danger); color: var(--rd-danger); }
+.rd-portal-badge--drift { border-color: var(--rd-warn); color: var(--rd-text); }
+.rd-portal-search-form { display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: end; margin: 1rem 0; }
+.rd-portal-search-form button { cursor: pointer; }
+.rd-portal-results { padding-left: 1.4rem; }
+.rd-portal-result { margin: .9rem 0; }
+.rd-portal-result p { margin: .2rem 0; }
+.rd-portal-result__ref { font-size: .8rem; }

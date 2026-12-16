@@ -1,0 +1,22 @@
+{
+  "ok": true,
+  "artifactId": "hub-publish-sequence",
+  "plugin": "archify",
+  "pluginVersion": "3.0.1",
+  "options": {
+    "type": "sequence"
+  },
+  "inputHash": "sha256:026f587c0272f82d202fc93b90f7acc74311bb159c71d05725236d543cadb835",
+  "output": "hub-publish-sequence.html",
+  "title": "ReDocs Hub: publish from CI",
+  "pluginReceipt": {
+    "status": "pass",
+    "gates": {
+      "validate": "pass",
+      "deliver": "pass",
+      "check": "pass",
+      "browser-check": "pass"
+    },
+    "diagnostics": []
+  }
+}

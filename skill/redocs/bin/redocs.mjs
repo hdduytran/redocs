@@ -4,7 +4,7 @@
 
 import { RedocsError } from '../lib/shared-helpers.mjs';
 
-const BOOLEAN_FLAGS = new Set(['json', 'force', 'html', 'standalone', 'strict', 'skip-browser', 'allow-skip-browser', 'refresh-stale', 'allow-book-plugins', 'help', 'list', 'reopen', 'apply']);
+const BOOLEAN_FLAGS = new Set(['json', 'force', 'html', 'standalone', 'strict', 'skip-browser', 'allow-skip-browser', 'refresh-stale', 'allow-book-plugins', 'help', 'list', 'reopen', 'apply', 'bundle']);
 const LIST_FLAGS = new Set(['variants', 'depends-on', 'tech']);
 
 function parseArgs(argv) {
@@ -43,7 +43,7 @@ Usage: redocs <command> [args] [--json]
   embed <book> --refresh-stale
   check <book> [--strict]
   build <book> [--out <dir>]
-  pack <book> [--out <file.zip>]
+  pack <book> [--out <file.zip>] [--bundle]             --bundle adds <id>-book/redocs-bundle.json for a hub
   finalize <book> [--strict] [--skip-browser --allow-skip-browser]
   comment <book> <page-id> --author "..." --body "..." [--anchor <heading-slug>] [--reply-to <comment-id>]
   comment <book> <page-id> --resolve <comment-id> [--reopen]
@@ -57,9 +57,15 @@ Usage: redocs <command> [args] [--json]
   query <book> citations "<text with page: refs>"
   mcp <book>                                             the same tools as an MCP server (stdio)
   upgrade <book> [--apply] [--to <version>] [--force]    bring a book up to this skill's version (CHANGELOG.md)
-  ci <book> [--provider github|gitlab|both] [--force]    write a release pipeline that zips the book on a version tag
+  ci <book> [--provider github|gitlab|both] [--hub <url>] [--force]
+           write a release pipeline that zips the book on a version tag; with --hub also
+           publish to a ReDocs hub (default branch, v* tags, PR/MR previews)
+  publish <book> --hub <url> [--channel latest|<tag>|pr-<n>] [--token <t>]
+           upload the built book to a ReDocs hub (token: --token, REDOCS_HUB_TOKEN, or CI OIDC)
+  collection build <collection.json> --out <dir>         build a static portal for many books
 
-Environment: REDOCS_CHROME (browser path), REDOCS_CHROME_NO_SANDBOX=1, REDOCS_ARCHIFY (archify skill dir).`;
+Environment: REDOCS_CHROME (browser path), REDOCS_CHROME_NO_SANDBOX=1, REDOCS_ARCHIFY (archify skill dir),
+  REDOCS_HUB_TOKEN (hub publish token), REDOCS_HUB_ID_TOKEN (GitLab id_token for the hub).`;
 
 function need(value, label) {
   if (!value) throw new RedocsError(`Missing ${label}`, { code: 'ERR_REDOCS_USAGE' });
@@ -102,7 +108,7 @@ const COMMANDS = {
   },
   async pack({ positionals: [book], flags }) {
     const { packBook } = await import('../lib/command-pack-book-zip.mjs');
-    return packBook({ book: need(book, '<book>'), out: flags.out });
+    return packBook({ book: need(book, '<book>'), out: flags.out, bundle: flags.bundle });
   },
   async finalize({ positionals: [book], flags }) {
     const { finalizeBook } = await import('../lib/command-finalize-book.mjs');
@@ -131,7 +137,16 @@ const COMMANDS = {
   },
   async ci({ positionals: [book], flags }) {
     const { writeCiPipelines } = await import('../lib/command-ci-pipelines.mjs');
-    return writeCiPipelines({ book: need(book, '<book>'), provider: flags.provider, force: flags.force });
+    return writeCiPipelines({ book: need(book, '<book>'), provider: flags.provider, hub: flags.hub, force: flags.force });
+  },
+  async publish({ positionals: [book], flags }) {
+    const { publishBook } = await import('../lib/command-publish-to-hub.mjs');
+    return publishBook({ book: need(book, '<book>'), hub: need(flags.hub, '--hub <url>'), channel: flags.channel, token: flags.token });
+  },
+  async collection({ positionals: [sub, file], flags }) {
+    if (sub !== 'build') throw new RedocsError(`Unknown collection subcommand '${sub ?? ''}' (expected: build)`, { code: 'ERR_REDOCS_USAGE' });
+    const { buildCollection } = await import('../lib/command-collection-build.mjs');
+    return buildCollection({ file: need(file, '<collection.json>'), out: need(flags.out, '--out <dir>') });
   },
 };
 

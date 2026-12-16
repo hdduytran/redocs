@@ -1,0 +1,7 @@
+{
+  "id": "flows/publish",
+  "title": "Publish a book from CI",
+  "kind": "flow",
+  "status": "draft",
+  "updated": "2026-12-04"
+}

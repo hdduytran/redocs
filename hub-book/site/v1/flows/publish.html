@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en" data-milestone="v1">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="generator" content="ReDocs">
+<title>Publish a book from CI · ReDocs Hub System Design Book (v1 (ReDocs 0.5.0))</title>
+<script>try{var t=localStorage.getItem('redocs-theme');if(t)document.documentElement.dataset.theme=t;}catch(e){}</script>
+<script>try{var w=Number(localStorage.getItem('redocs-chat-width'));if(w>0)document.documentElement.style.setProperty('--rd-chat-width',w+'px');var c=JSON.parse(sessionStorage.getItem("redocs-chat-state:redocs-hub")||'null');if(c&&c.open&&!/[?&]embed=1/.test(location.search))document.documentElement.classList.add('rd-chat-open');}catch(e){}</script>
+<link rel="stylesheet" href="../../_redocs/redocs.css">
+</head>
+<body>
+<a class="rd-skip" href="#rd-main">Skip to content</a>
+<header class="rd-header">
+  <button class="rd-menu" type="button" aria-controls="rd-nav" aria-expanded="false" aria-label="Toggle navigation">☰</button>
+  <a class="rd-brand" href="../index.html">ReDocs Hub System Design Book</a>
+  <nav class="rd-milestones" aria-label="Milestones"><ul><li><a class="rd-ms rd-ms--current is-active" href="publish.html" aria-current="true" title="The hub as first built: one container, SQLite, Entra ID or no sign-in, CI publishing from GitHub and GitLab.">v1 (ReDocs 0.5.0)</a></li></ul></nav>
+  <div class="rd-search" role="search">
+    <label class="rd-visually-hidden" for="rd-search-input">Search this book</label>
+    <input id="rd-search-input" type="search" placeholder="Search…" autocomplete="off" data-base="../" aria-controls="rd-search-results">
+    <ul id="rd-search-results" class="rd-search__results" role="listbox" hidden></ul>
+  </div>
+  <button class="rd-theme" type="button" aria-label="Toggle dark mode">◐</button>
+  <button class="rd-chat-toggle" type="button" aria-controls="rd-chat" aria-expanded="false" hidden>✦ Ask AI</button>
+</header>
+<div class="rd-layout">
+<nav class="rd-nav" id="rd-nav" aria-label="Book contents"><ul><li class="rd-nav__chapter"><span class="rd-nav__chapter-title">Vision</span><ul><li><a href="../vision/why.html">Why this system exists</a></li></ul></li><li class="rd-nav__chapter"><span class="rd-nav__chapter-title">Overview</span><ul><li><a href="../overview/system-context.html">System context</a></li></ul></li><li class="rd-nav__chapter"><span class="rd-nav__chapter-title">Services</span><ul><li><a href="../services/overview.html">Services</a></li></ul></li><li class="rd-nav__chapter"><span class="rd-nav__chapter-title">Flows</span><ul><li><a href="overview.html">Key flows</a></li><li><a href="publish.html" aria-current="page" class="is-active">Publish a book from CI</a></li><li><a href="read-and-access.html">Read a book: sign-in and access</a></li><li><a href="ask-ai.html">Ask AI through the hub</a></li></ul></li><li class="rd-nav__chapter"><span class="rd-nav__chapter-title">Deployment</span><ul><li><a href="../network/topology.html">Deployment</a></li><li><a href="../network/operate.html">Operate: backup, restore, retention</a></li></ul></li><li class="rd-nav__chapter"><span class="rd-nav__chapter-title">Data</span><ul><li><a href="../data/storage.html">Data and storage</a></li></ul></li><li class="rd-nav__chapter"><span class="rd-nav__chapter-title">Decisions</span><ul><li><a href="../decisions/simple-single-container.html">Decision: one container, SQLite, no groups</a></li></ul></li><li class="rd-nav__chapter"><span class="rd-nav__chapter-title">Catalog</span><ul><li><a href="../catalog/index.html">All entities</a></li><li><a href="../catalog/datastore.html">datastore</a></li><li><a href="../catalog/integration.html">integration</a></li><li><a href="../catalog/network-zone.html">network-zone</a></li><li><a href="../catalog/service.html">service</a></li></ul></li></ul></nav>
+<main id="rd-main" class="rd-main" tabindex="-1">
+  <div class="rd-context"><span class="rd-badge rd-badge--ms rd-badge--current">v1 (ReDocs 0.5.0) · current</span><span class="rd-kind">flow</span><div class="rd-copy" data-rd-copy hidden>
+  <button type="button" class="rd-copy__main" data-rd-copy-action="path-content" title="Copy page path and content for an AI">⧉ Copy for AI</button>
+  <button type="button" class="rd-copy__toggle" aria-haspopup="true" aria-expanded="false" aria-label="More copy options">▾</button>
+  <ul class="rd-copy__menu" role="menu" hidden>
+    <li role="none"><button role="menuitem" type="button" data-rd-copy-action="path-content">Path + content (Markdown)</button></li>
+    <li role="none"><button role="menuitem" type="button" data-rd-copy-action="ai-context">AI context block</button></li>
+    <li role="none"><button role="menuitem" type="button" data-rd-copy-action="content">Content only</button></li>
+    <li role="none"><button role="menuitem" type="button" data-rd-copy-action="path">Path only (page: ref)</button></li>
+    <li role="none"><button role="menuitem" type="button" data-rd-copy-action="citation">Citation link</button></li>
+    <li role="none"><button role="menuitem" type="button" data-rd-copy-action="deep-link">Deep link (file://)</button></li>
+  </ul>
+  <span class="rd-copy__status" role="status" aria-live="polite"></span>
+</div></div>
+  
+  <article class="rd-article">
+<h1 id="publish-a-book-from-ci">Publish a book from CI</h1>
+<figure class="rd-embed"><iframe class="rd-embed__frame" src="../../artifacts/hub-publish-sequence/hub-publish-sequence.html" title="ReDocs Hub: publish from CI" height="640" data-max-height="640" loading="lazy"></iframe><figcaption>Publish: CI → hub (OIDC, no stored secret)</figcaption><a class="rd-embed__open" href="../../artifacts/hub-publish-sequence/hub-publish-sequence.html" target="_blank" rel="noopener">Open full screen</a></figure><h2 id="steps">Steps</h2>
+<ol>
+<li>The author runs <code>redocs finalize</code> and commits the publish folder, as for any ReDocs book.</li>
+<li><code>redocs ci &lt;book&gt; --hub &lt;url&gt; --provider github|gitlab|both</code> once writes the pipelines and <code>.redocs/hub-publish.sh</code>.</li>
+<li>On each push the pipeline runs the script. It builds <code>redocs-bundle.json</code> from <code>book.json</code>, <code>entities/</code> and <code>&lt;publish&gt;/_redocs/build.json</code>, and zips the site as <code>&lt;id&gt;-book/</code> (manifest next to <code>index.html</code>).</li>
+<li>It gets a token in this order: <code>REDOCS_HUB_TOKEN</code> (hub publish token), the GitLab <code>id_tokens</code> value, then the GitHub Actions OIDC token, all with audience = hub origin.</li>
+<li><code>PUT /api/books/&lt;id&gt;/versions/&lt;sourceHash&gt;</code>: the hub checks the token's issuer, audience and namespace, binds or checks the book id against the repository, unzips safely and records the version. Uploading the same <code>sourceHash</code> again is a no-op (200).</li>
+<li><code>PUT /api/books/&lt;id&gt;/aliases/&lt;channel&gt;</code> points the alias at that version.</li>
+</ol>
+<div class="rd-table-wrap"><table>
+<thead>
+<tr>
+<th>Event</th>
+<th>Alias</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Push to the default branch</td>
+<td><code>latest</code> (only from refs in <code>ci.latestRefs</code>)</td>
+</tr>
+<tr>
+<td>Tag <code>v*</code></td>
+<td>the tag name; it does not move <code>latest</code></td>
+</tr>
+<tr>
+<td>Pull / merge request</td>
+<td><code>pr-&lt;n&gt;</code>; GitHub gets a comment with the link, GitLab shows it as the review environment</td>
+</tr>
+<tr>
+<td>PR / MR closed</td>
+<td>the alias is deleted</td>
+</tr>
+</tbody>
+</table></div>
+<p>Without OIDC (for example a self-managed GitLab the hub cannot reach), an admin mints a publish token: <code>redocs-hub token create --publish --repo gitlab:&lt;host&gt;/&lt;group&gt;/&lt;name&gt;</code>.</p>
+<p><code>redocs publish &lt;book&gt; --hub &lt;url&gt;</code> does the same from a laptop or any CI with Node.</p>
+
+  </article>
+  <footer class="rd-page-footer"><dl class="rd-meta"><dt>Status</dt><dd>draft</dd><dt>Updated</dt><dd>2026-12-04</dd></dl></footer>
+  <section class="rd-comments" aria-label="Comments"><h2 class="rd-comments__title">Comments</h2><p class="rd-muted">No comments yet. Add one with <code>redocs comment &lt;book&gt; &lt;page-id&gt; --author "..." --body "..."</code> and commit it.</p></section>
+  <p class="rd-credit">Built with <a href="https://github.com/hdduytran/redocs" target="_blank" rel="noopener">ReDocs</a> · host every book of your organization in one place with <a href="https://github.com/hdduytran/redocs/tree/main/hub" target="_blank" rel="noopener">ReDocs Hub</a></p>
+</main>
+
+</div>
+<script type="application/json" id="rd-copy-meta">{"pageRef":"page:flows/publish","title":"Publish a book from CI","milestone":"v1","kind":"flow","entities":[],"bookTitle":"ReDocs Hub System Design Book","sourceFormat":"md"}</script>
+<script type="text/plain" id="rd-copy-source"># Publish a book from CI
+
+```redocs-embed
+{&quot;artifact&quot;: &quot;hub-publish-sequence&quot;, &quot;caption&quot;: &quot;Publish: CI → hub (OIDC, no stored secret)&quot;, &quot;height&quot;: 640}
+```
+
+## Steps
+
+1. The author runs `redocs finalize` and commits the publish folder, as for any ReDocs book.
+2. `redocs ci &lt;book&gt; --hub &lt;url&gt; --provider github|gitlab|both` once writes the pipelines and `.redocs/hub-publish.sh`.
+3. On each push the pipeline runs the script. It builds `redocs-bundle.json` from `book.json`, `entities/` and `&lt;publish&gt;/_redocs/build.json`, and zips the site as `&lt;id&gt;-book/` (manifest next to `index.html`).
+4. It gets a token in this order: `REDOCS_HUB_TOKEN` (hub publish token), the GitLab `id_tokens` value, then the GitHub Actions OIDC token, all with audience = hub origin.
+5. `PUT /api/books/&lt;id&gt;/versions/&lt;sourceHash&gt;`: the hub checks the token&#39;s issuer, audience and namespace, binds or checks the book id against the repository, unzips safely and records the version. Uploading the same `sourceHash` again is a no-op (200).
+6. `PUT /api/books/&lt;id&gt;/aliases/&lt;channel&gt;` points the alias at that version.
+
+| Event | Alias |
+|---|---|
+| Push to the default branch | `latest` (only from refs in `ci.latestRefs`) |
+| Tag `v*` | the tag name; it does not move `latest` |
+| Pull / merge request | `pr-&lt;n&gt;`; GitHub gets a comment with the link, GitLab shows it as the review environment |
+| PR / MR closed | the alias is deleted |
+
+Without OIDC (for example a self-managed GitLab the hub cannot reach), an admin mints a publish token: `redocs-hub token create --publish --repo gitlab:&lt;host&gt;/&lt;group&gt;/&lt;name&gt;`.
+
+`redocs publish &lt;book&gt; --hub &lt;url&gt;` does the same from a laptop or any CI with Node.
+</script>
+<script src="../search-index.js"></script>
+<script src="../../_redocs/redocs.js"></script>
+<aside id="rd-chat" class="rd-chat" aria-labelledby="rd-chat-title" hidden>
+  <div class="rd-chat__resize" role="separator" aria-orientation="vertical" aria-label="Resize chat panel (arrow keys)" tabindex="0"></div>
+  <div class="rd-chat__head">
+    <h2 id="rd-chat-title" class="rd-chat__title">Ask this book</h2>
+    <button type="button" class="rd-chat__history-btn" aria-pressed="false" aria-controls="rd-chat-history">History</button>
+    <button type="button" class="rd-chat__new">New chat</button>
+    <button type="button" class="rd-chat__expand" aria-pressed="false" aria-label="Widen chat panel" title="Widen / narrow">⇔</button>
+    <button type="button" class="rd-chat__close" aria-label="Close chat">×</button>
+  </div>
+  <details class="rd-chat__settings">
+    <summary>Model settings</summary>
+    <label>Provider <select name="provider"><option value="anthropic">Anthropic (your API key)</option><option value="openai-compatible">OpenAI-compatible (vLLM, Ollama, LM Studio, gateway)</option></select></label>
+    <label>Endpoint <input name="endpoint" type="url" autocomplete="off" spellcheck="false" placeholder="http://host:8000 or …/v1/chat/completions"></label>
+    <div class="rd-chat__model">
+      <label for="rd-chat-model">Model</label>
+      <div class="rd-chat__model-row"><select id="rd-chat-model" name="model"></select><button type="button" class="rd-chat__models-refresh" aria-label="Reload models from the endpoint" title="Reload models (GET /v1/models)">↻</button></div>
+      <span class="rd-chat__models-status rd-muted" role="status" aria-live="polite"></span>
+    </div>
+    <label>API key <input name="key" type="password" autocomplete="off" spellcheck="false"></label>
+    <label class="rd-chat__check"><input name="remember" type="checkbox"> Remember the key on this device</label>
+    <label class="rd-chat__check"><input name="stream" type="checkbox" checked> Stream replies as they are written</label>
+  </details>
+  <section id="rd-chat-history" class="rd-chat__history" aria-label="Chat history" hidden>
+    <div class="rd-chat__history-bar">
+      <label class="rd-visually-hidden" for="rd-chat-history-filter">Filter conversations</label>
+      <input id="rd-chat-history-filter" type="search" placeholder="Filter conversations…" autocomplete="off">
+      <button type="button" class="rd-chat__history-clear">Clear all</button>
+    </div>
+    <ul class="rd-chat__history-list"></ul>
+    <p class="rd-chat__history-note rd-muted">Conversations are saved in this browser only.</p>
+  </section>
+  <div class="rd-chat__log" role="log" aria-live="polite" aria-label="Conversation"></div>
+  <div class="rd-chat__status" role="status" aria-live="polite" hidden><span class="rd-chat__dots" aria-hidden="true"><span></span><span></span><span></span></span><span class="rd-chat__status-text"></span><span class="rd-chat__elapsed"></span></div>
+  <form class="rd-chat__form">
+    <label class="rd-visually-hidden" for="rd-chat-input">Your question</label>
+    <textarea id="rd-chat-input" rows="3" placeholder="Ask about this system… (Enter to send, Shift+Enter for a new line)"></textarea>
+    <div class="rd-chat__actions"><button type="submit" class="rd-chat__send">Send</button><button type="button" class="rd-chat__stop" hidden>Stop</button></div>
+  </form>
+  <p class="rd-chat__privacy rd-muted"></p>
+</aside>
+<script type="application/json" id="rd-chat-config">{"page":"page:flows/publish","base":"../"}</script>
+<script src="../agent-index.js"></script>
+<script src="../../_redocs/redocs-query.js"></script>
+<script src="../../_redocs/redocs-chat-stream.js"></script>
+<script src="../../_redocs/redocs-chat-agent.js"></script>
+<script src="../../_redocs/redocs-chat-store.js"></script>
+<script src="../../_redocs/markdown-it.min.js"></script>
+<script src="../../_redocs/redocs-chat-render.js"></script>
+<script src="../../_redocs/redocs-chat.js"></script>
+</body>
+</html>
