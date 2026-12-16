@@ -18,7 +18,7 @@ These decisions were set by the owner when the project started and shape everyth
 | Where a book lives | One Git repository per documented system, never inside a code repository. |
 | When it changes | Only when the owner asks. Books may describe systems that do not exist yet. |
 | Formats | Markdown for prose, HTML where layout matters, embedded artifacts from AI documentation tools (archify first). |
-| How it is read | Opened over `file://`, shareable as a zip. No server. |
+| How it is read | Opened over `file://`, shareable as a zip. No server needed; an optional hub may serve many books. |
 | Versioning | Milestones are architecture states; document history is Git. |
 
 "AI native" means four things, in this order of importance: the agent is the authoring
@@ -27,9 +27,15 @@ decides when work is done; tools plug in through one artifact contract.
 
 ## Non-goals
 
-Multi-author collaboration, a server or hosting, authentication, syncing from source code,
+Multi-author collaboration, a server a book depends on, syncing from source code,
 generating diagrams from the entity registry, WYSIWYG editing. A chatbot inside the book exists
-only as the bring-your-own-model Ask AI panel, shown by default and removable with `"chat": {"enabled": false}`; ReDocs hosts no LLM and no proxy.
+only as the Ask AI panel, shown by default and removable with `"chat": {"enabled": false}`; it
+uses the reader's own model, or a shared model only when an organization's hub offers one.
+
+The **ReDocs hub** (`hub/`) is an optional add-on, not a requirement: one container that receives
+bundles from CI, serves them behind Azure AD (Entra ID) sign-in with per-book access, and may
+proxy one organization-paid LLM with quotas. Every book still builds and works over `file://`
+without it; the hub only inserts one host-defaults script into the pages it serves.
 
 ## Terminology
 
@@ -45,7 +51,7 @@ only as the bring-your-own-model Ask AI panel, shown by default and removable wi
 
 ## Constraints
 
-- Output must work over `file://`: no `fetch()`, no remote resources, relative links only. The evidence is in [`spikes/file-protocol/RESULTS.md`](../spikes/file-protocol/RESULTS.md).
+- Book output must work over `file://`: no `fetch()`, no remote resources, relative links only (the hub's portal is server-rendered and exempt). The evidence is in [`spikes/file-protocol/RESULTS.md`](../spikes/file-protocol/RESULTS.md).
 - The agent writes only what the owner said or what a named source says.
 - Work is done only when `redocs finalize` exits 0.
 

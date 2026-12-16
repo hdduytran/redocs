@@ -1,5 +1,7 @@
-// `redocs ci <book> [--provider github|gitlab|both] [--force]`: write a release pipeline that, on a
-// version tag, packages the book and attaches the zip to the release.
+// `redocs ci <book> [--provider github|gitlab|both] [--hub <url>] [--force]`: write a release
+// pipeline that, on a version tag, packages the book and attaches the zip to the release. With
+// --hub it also writes the hub publish pipeline (see command-publish-hub-ci-templates.mjs) and the
+// `.redocs/hub-publish.sh` script it runs.
 //
 // The pipeline is deliberately dependency-free: it zips the COMMITTED publish folder (book.json
 // publish.dir, default "site"), so CI needs neither Node nor the ReDocs skill — the 0.3.0 publish
@@ -7,8 +9,11 @@
 // matches `redocs pack` (readers unzip and open <id>-book/index.html). A guard step fails the build
 // if the publish folder is missing, so a forgotten `redocs finalize` cannot ship an empty release.
 
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { normalizeHubUrl } from './ci-oidc-token-sources.mjs';
+import { githubHubWorkflow, gitlabHubJobs } from './command-publish-hub-ci-templates.mjs';
+import { HUB_SCRIPT_PATH, hubPublishScript } from './command-publish-hub-shell-script.mjs';
 import { loadBook } from './load-book-from-directory.mjs';
 import { publishDir } from './publish-site.mjs';
 import { RedocsError } from './shared-helpers.mjs';
@@ -56,13 +61,14 @@ jobs:
 `;
 }
 
-/** GitLab CI: on a v* tag, zip the publish folder, upload it to the package registry, and release. */
-function gitlabCi(bookId, publishRel) {
+/** GitLab CI: on a v* tag, zip the publish folder, upload it to the package registry, and release.
+ * With a hub, the hub jobs are appended and run in a "publish" stage before "release". */
+function gitlabCi(bookId, publishRel, hub) {
   const folder = `${bookId}-book`;
   return `# Release the ReDocs book as a zip on every version tag. Written by \`redocs ci\`.
 # Push a tag like v1.0.0 (git tag v1.0.0 && git push origin v1.0.0) to trigger it.
 stages:
-  - release
+${hub ? '  - publish\n' : ''}  - release
 
 redocs-release:
   stage: release
@@ -90,24 +96,34 @@ redocs-release:
       links:
         - name: '${folder}.zip'
           url: '\${PACKAGE_URL}'
-`;
+${hub ? gitlabHubJobs({ bookId, ...hub }) : ''}`;
 }
 
 const FILES = {
   github: { path: '.github/workflows/redocs-release.yml', build: githubWorkflow },
   gitlab: { path: '.gitlab-ci.yml', build: gitlabCi },
 };
+const GITHUB_HUB_PATH = '.github/workflows/redocs-hub.yml';
 
-/** Pure: the pipeline files (path + content) for a book id and publish folder. No disk I/O. */
-export function ciPipelineFiles(bookId, publishRel, provider = 'both') {
+/**
+ * Pure: the pipeline files (path + content) for a book id and publish folder. No disk I/O.
+ * @param {string} [hubUrl] when set, add the hub publish workflow/jobs and the publish script
+ * @returns {{provider: string, path: string, content: string, executable?: boolean}[]}
+ */
+export function ciPipelineFiles(bookId, publishRel, provider = 'both', hubUrl) {
   const chosen = provider === 'both' ? ['github', 'gitlab'] : [provider];
-  return chosen.map((key) => ({ provider: key, path: FILES[key].path, content: FILES[key].build(bookId, publishRel) }));
+  const hub = hubUrl ? (({ base, origin }) => ({ hubBase: base, origin }))(normalizeHubUrl(hubUrl)) : null;
+  const files = chosen.map((key) => ({ provider: key, path: FILES[key].path, content: FILES[key].build(bookId, publishRel, hub) }));
+  if (!hub) return files;
+  if (chosen.includes('github')) files.push({ provider: 'github', path: GITHUB_HUB_PATH, content: githubHubWorkflow({ bookId, ...hub }) });
+  files.push({ provider, path: HUB_SCRIPT_PATH, content: hubPublishScript({ bookId, publishRel, hubBase: hub.hubBase }), executable: true });
+  return files;
 }
 
 /**
- * @param {{book: string, provider?: 'github'|'gitlab'|'both', force?: boolean}} options
+ * @param {{book: string, provider?: 'github'|'gitlab'|'both', hub?: string, force?: boolean}} options
  */
-export function writeCiPipelines({ book: bookDir, provider = 'both', force = false }) {
+export function writeCiPipelines({ book: bookDir, provider = 'both', hub, force = false }) {
   if (!PROVIDERS.has(provider)) {
     throw new RedocsError(`--provider must be one of github, gitlab, both (got '${provider}')`, { code: 'ERR_REDOCS_ARGS' });
   }
@@ -116,7 +132,7 @@ export function writeCiPipelines({ book: bookDir, provider = 'both', force = fal
   const publishRel = publishDir(book.config) || 'site';
   const written = [];
   const skipped = [];
-  for (const file of ciPipelineFiles(book.config.id, publishRel, provider)) {
+  for (const file of ciPipelineFiles(book.config.id, publishRel, provider, hub)) {
     const target = path.join(book.root, file.path);
     if (existsSync(target) && !force) {
       skipped.push(file.path);
@@ -124,6 +140,7 @@ export function writeCiPipelines({ book: bookDir, provider = 'both', force = fal
     }
     mkdirSync(path.dirname(target), { recursive: true });
     writeFileSync(target, file.content);
+    if (file.executable) chmodSync(target, 0o755);
     written.push(file.path);
   }
   const note = publishDir(book.config)
@@ -133,11 +150,13 @@ export function writeCiPipelines({ book: bookDir, provider = 'both', force = fal
   if (written.length) lines.push(`  written: ${written.join(', ')}`);
   if (skipped.length) lines.push(`  skipped (exists, pass --force to overwrite): ${skipped.join(', ')}`);
   lines.push('  Commit the file(s) and the publish folder, then push a version tag (e.g. git tag v1.0.0 && git push origin v1.0.0).');
+  if (hub) lines.push(`  Hub: pushes to the default branch publish to ${normalizeHubUrl(hub).base}/b/${book.config.id}/latest/, tags to /<tag>/, PRs/MRs to /pr-<n>/ (CI needs curl, zip and jq).`);
   return {
     ok: true,
     command: 'ci',
     summary: lines.join('\n') + note,
     provider,
+    hub: hub ? normalizeHubUrl(hub).base : undefined,
     publishDir: publishRel,
     written,
     skipped,

@@ -1,0 +1,79 @@
+# ReDocs hub configuration. Mount as /etc/redocs-hub/hub.yaml (or pass --config).
+# Secrets never go here: they come from the environment (see clientSecretEnv, REDOCS_HUB_ADMIN_TOKEN).
+# admins and teams reload when this file changes; other keys need a restart.
+
+# Origin readers use. CI OIDC tokens must carry it as their audience.
+publicUrl: https://docs.acme.dev
+# Optional: serve books from a separate origin so book scripts never run on the hub origin.
+# booksHost: https://books.docs.acme.dev
+title: Acme documentation       # portal title
+dataDir: /data
+listen:
+  host: 0.0.0.0
+  port: 8080
+# Reverse proxies allowed to set X-Forwarded-For/-Host/-Proto. Default false (headers ignored,
+# client IP = TCP peer). Use proxy addresses/CIDRs or a hop count; true trusts any sender.
+# trustProxy: [10.0.0.0/8]
+
+auth:
+  mode: entra            # entra (default) | none (no sign-in; restricted books are not served)
+  entra:
+    tenantId: 00000000-0000-0000-0000-000000000000
+    clientId: 11111111-1111-1111-1111-111111111111
+    clientSecretEnv: REDOCS_HUB_ENTRA_CLIENT_SECRET
+    # Redirect URI to register in Entra: <publicUrl>/auth/callback (and <booksHost>/auth/callback)
+
+admins:
+  - alice@acme.com
+
+teams:
+  payments: [bob@acme.com, carol@acme.com]
+  finance: [dave@acme.com]
+
+ci:
+  trustedIssuers:
+    - kind: github
+      issuer: https://token.actions.githubusercontent.com
+      namespaces: [acme]               # only repos under github.com/acme may publish
+    - kind: gitlab
+      issuer: https://gitlab.com
+      namespaces: [acme]
+    - kind: gitlab
+      issuer: https://gitlab.acme.dev  # self-managed; repo keys become gitlab:gitlab.acme.dev/<path>
+  # Refs that may move a book's `latest` alias. default-branch = the first branch that moved it
+  # (remembered per book; an admin repo transfer resets it). Hub publish tokens are not restricted.
+  latestRefs: [default-branch, "refs/tags/*"]
+
+# First publish of an unknown book id binds it to the publishing repo.
+autoRegister: true
+
+limits:
+  maxUploadBytes: 209715200      # 200 MiB zip
+  maxUnpackedBytes: 1073741824   # 1 GiB unpacked
+  maxEntries: 20000
+
+# Housekeeping (runs hourly): pr-<n> previews not updated for prPreviewDays are deleted; versions
+# no alias points at are deleted after unaliasedVersionDays (versions a v<tag> ever pointed at stay).
+retention:
+  prPreviewDays: 30
+  unaliasedVersionDays: 7
+
+# `redocs-hub backup` writes here; intervalHours also takes backups in-process, keeping `keep`.
+backup:
+  dir: /data/backups
+  # intervalHours: 24
+  keep: 7
+
+# Shared model for Ask AI (optional). Off when absent or when the key variable is empty; readers
+# can always switch to their own key. Azure OpenAI: provider openai-compatible,
+# endpoint https://<resource>.openai.azure.com/openai/v1, apiKeyHeader api-key.
+llm:
+  provider: anthropic                       # anthropic | openai-compatible
+  endpoint: https://api.anthropic.com/v1    # /messages, /chat/completions, /models are appended
+  apiKeyEnv: REDOCS_HUB_LLM_KEY
+  models: [claude-sonnet-4-5]               # allowlist; the first is the default
+  quota:
+    tokensPerUserPerDay: 200000
+  anonymous:
+    enabled: false                          # true: anonymous readers may use it, quota per IP
+    tokensPerIpPerDay: 20000

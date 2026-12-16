@@ -1,0 +1,30 @@
+{
+  "name": "redocs-hub",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "ReDocs hub: one-container server that ingests built book bundles from CI and serves them behind Azure AD (Entra ID) sign-in and per-book access.",
+  "license": "MIT",
+  "bin": {
+    "redocs-hub": "./bin/redocs-hub.mjs"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "start": "node bin/redocs-hub.mjs serve",
+    "test": "node --test --test-concurrency=1 \"test/**/*.test.mjs\""
+  },
+  "dependencies": {
+    "@fastify/cookie": "11.1.5",
+    "ajv": "8.20.0",
+    "fastify": "5.12.8",
+    "jose": "6.2.19",
+    "openid-client": "6.9.1",
+    "yaml": "2.9.1",
+    "yauzl": "3.4.0"
+  },
+  "devDependencies": {
+    "yazl": "3.3.1"
+  }
+}

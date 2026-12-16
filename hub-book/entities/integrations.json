@@ -1,0 +1,22 @@
+[
+  {
+    "id": "int:entra-id",
+    "type": "integration",
+    "name": "Azure AD / Entra ID"
+  },
+  {
+    "id": "int:github-actions",
+    "type": "integration",
+    "name": "GitHub Actions OIDC"
+  },
+  {
+    "id": "int:gitlab-ci",
+    "type": "integration",
+    "name": "GitLab CI OIDC"
+  },
+  {
+    "id": "int:llm-provider",
+    "type": "integration",
+    "name": "LLM provider"
+  }
+]

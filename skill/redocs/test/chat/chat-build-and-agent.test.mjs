@@ -12,6 +12,7 @@ import { buildBook } from '../../lib/command-build-book-site.mjs';
 import { checkBook } from '../../lib/command-check-book.mjs';
 import { agentIndexFor } from '../../lib/query-book-index.mjs';
 import { editJson, richBook, starterBook } from '../helpers/make-temp-book.mjs';
+import { REDOCS_HUB_URL, REDOCS_REPO_URL } from '../../lib/render-page-shell-layout.mjs';
 
 const Agent = globalThis.RedocsChatAgent;
 
@@ -72,7 +73,10 @@ test('chat enabled: index per milestone, scripts, panel; network code confined t
   assert.match(html, /<script src="\.\.\/agent-index\.js"><\/script>\n<script src="\.\.\/\.\.\/_redocs\/redocs-query\.js">/);
   for (const file of allFiles(path.join(dir, 'dist')).filter((f) => /\.(html|js|css)$/.test(f))) {
     const text = readFileSync(file, 'utf8');
-    for (const m of text.matchAll(/\s(?:href|src)="([^"]*)"/g)) assert.doesNotMatch(m[1], /^(\/|file:|https?:\/\/)/, file);
+    for (const m of text.matchAll(/\s(href|src)="([^"]*)"/g)) {
+      if (m[1] === 'href' && (m[2] === REDOCS_REPO_URL || m[2] === REDOCS_HUB_URL)) continue; // credit line
+      assert.doesNotMatch(m[2], /^(\/|file:|https?:\/\/)/, file);
+    }
     if (!file.endsWith(`${path.sep}redocs-chat-agent.js`)) assert.doesNotMatch(text, /\bfetch\s*\(|XMLHttpRequest|WebSocket|sendBeacon/, path.relative(dir, file));
   }
   assert.equal(buildBook({ book: dir }).distHash, result.distHash, 'still deterministic');

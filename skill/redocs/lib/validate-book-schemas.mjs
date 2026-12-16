@@ -1,4 +1,5 @@
-// JSON Schema validation for book.json, page.json, entity files, receipts and plugin manifests.
+// JSON Schema validation for book.json, page.json, entity files, receipts, plugin manifests,
+// bundle manifests (redocs-bundle.json) and static collection files (collection.json).
 
 import Ajv2020 from 'ajv/dist/2020.js';
 import { readFileSync } from 'node:fs';
@@ -14,16 +15,23 @@ const SCHEMA_FILES = {
   receipt: 'artifact-receipt.schema.json',
   plugin: 'plugin.schema.json',
   comment: 'comment.schema.json',
+  bundle: 'bundle.schema.json',
+  collection: 'collection.schema.json',
 };
 
 let compiled;
 function validators() {
   if (compiled) return compiled;
   const ajv = new Ajv2020({ allErrors: true, strict: false });
-  compiled = {};
+  // Register every schema first so cross-file $refs (bundle -> book collection block) resolve.
+  const ids = {};
   for (const [name, file] of Object.entries(SCHEMA_FILES)) {
-    compiled[name] = ajv.compile(JSON.parse(readFileSync(path.join(schemaDir, file), 'utf8')));
+    const schema = JSON.parse(readFileSync(path.join(schemaDir, file), 'utf8'));
+    ajv.addSchema(schema);
+    ids[name] = schema.$id;
   }
+  compiled = {};
+  for (const [name, id] of Object.entries(ids)) compiled[name] = ajv.getSchema(id);
   return compiled;
 }
 
@@ -35,7 +43,7 @@ function describe(error) {
 
 /**
  * Validate `value` against one of the bundled schemas.
- * @param {'book'|'page'|'entityFile'|'receipt'|'plugin'|'comment'} kind
+ * @param {'book'|'page'|'entityFile'|'receipt'|'plugin'|'comment'|'bundle'|'collection'} kind
  * @returns {import('./shared-helpers.mjs').Diagnostic[]}
  */
 export function validateAgainstSchema(kind, value, file) {

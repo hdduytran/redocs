@@ -9,6 +9,10 @@ import { packBook } from '../../lib/command-pack-book-zip.mjs';
 import { promoteMilestone } from '../../lib/command-promote-milestone.mjs';
 import { loadBook } from '../../lib/load-book-from-directory.mjs';
 import { editJson, readJson, starterBook, writeText } from '../helpers/make-temp-book.mjs';
+import { REDOCS_HUB_URL, REDOCS_REPO_URL } from '../../lib/render-page-shell-layout.mjs';
+
+// The only absolute links a built book may carry: the plain-<a> credit line on every page.
+const CREDIT_LINKS = new Set([REDOCS_REPO_URL, REDOCS_HUB_URL]);
 
 function threeMilestoneBook() {
   const dir = starterBook();
@@ -34,6 +38,20 @@ function allFiles(dir) {
   })(dir);
   return out;
 }
+
+test('every built page credits ReDocs and links the ReDocs Hub with plain links', () => {
+  const dir = starterBook();
+  buildBook({ book: dir });
+  const shells = allFiles(path.join(dir, 'dist'))
+    .filter((f) => f.endsWith('.html'))
+    .filter((f) => readFileSync(f, 'utf8').includes('class="rd-layout'));
+  assert.ok(shells.length > 3, 'expected several rendered pages');
+  for (const file of shells) {
+    const html = readFileSync(file, 'utf8');
+    assert.match(html, /<p class="rd-credit">Built with <a href="https:\/\/github\.com\/hdduytran\/redocs"/, file);
+    assert.match(html, /href="https:\/\/github\.com\/hdduytran\/redocs\/tree\/main\/hub"/, file);
+  }
+});
 
 test('build writes every milestone tree, redirect and shared theme', () => {
   const dir = threeMilestoneBook();
@@ -61,8 +79,9 @@ test('output uses only relative, offline URLs and never fetch()', () => {
   buildBook({ book: dir });
   for (const file of allFiles(path.join(dir, 'dist')).filter((f) => /\.(html|js|css)$/.test(f))) {
     const text = readFileSync(file, 'utf8');
-    for (const m of text.matchAll(/\s(?:href|src)="([^"]*)"/g)) {
-      assert.doesNotMatch(m[1], /^(\/|file:|https?:\/\/)/, `${path.relative(dir, file)}: ${m[1]}`);
+    for (const m of text.matchAll(/\s(href|src)="([^"]*)"/g)) {
+      if (m[1] === 'href' && CREDIT_LINKS.has(m[2])) continue;
+      assert.doesNotMatch(m[2], /^(\/|file:|https?:\/\/)/, `${path.relative(dir, file)}: ${m[2]}`);
     }
     assert.doesNotMatch(text, /\bfetch\(/, path.relative(dir, file));
   }

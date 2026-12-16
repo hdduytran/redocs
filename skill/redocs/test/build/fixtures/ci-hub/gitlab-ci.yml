@@ -1,0 +1,84 @@
+# Release the ReDocs book as a zip on every version tag. Written by `redocs ci`.
+# Push a tag like v1.0.0 (git tag v1.0.0 && git push origin v1.0.0) to trigger it.
+stages:
+  - publish
+  - release
+
+redocs-release:
+  stage: release
+  image: registry.gitlab.com/gitlab-org/release-cli:latest
+  rules:
+    - if: '$CI_COMMIT_TAG =~ /^v/'
+  variables:
+    PACKAGE_URL: "${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/acme-book/${CI_COMMIT_TAG}/acme-book.zip"
+  script:
+    - |
+      if [ ! -f "site/index.html" ]; then
+        echo "site/index.html is missing. Run 'redocs finalize .' and commit site/ before tagging."
+        exit 1
+      fi
+    - apk add --no-cache zip curl >/dev/null
+    - rm -rf dist-release && mkdir -p dist-release
+    - cp -R "site" "dist-release/acme-book"
+    - (cd dist-release && zip -r -X "../acme-book.zip" "acme-book")
+    # Upload the zip to the project's generic package registry, then attach it to the release.
+    - 'curl --fail --header "JOB-TOKEN: ${CI_JOB_TOKEN}" --upload-file "acme-book.zip" "${PACKAGE_URL}"'
+  release:
+    tag_name: '$CI_COMMIT_TAG'
+    description: 'ReDocs book acme $CI_COMMIT_TAG'
+    assets:
+      links:
+        - name: 'acme-book.zip'
+          url: '${PACKAGE_URL}'
+
+# Publish to the ReDocs hub https://docs.acme.dev: default branch -> latest, tag v* -> the tag,
+# merge request -> pr-<iid> (shown as the review/<iid> environment, stopped when the MR closes).
+# Auth: the job's OIDC id_token (aud https://docs.acme.dev). Set a masked REDOCS_HUB_TOKEN variable
+# (hub-issued publish token) instead if the hub cannot reach this GitLab's JWKS.
+.redocs-hub:
+  stage: publish
+  image: alpine:3.20
+  id_tokens:
+    REDOCS_HUB_ID_TOKEN:
+      aud: https://docs.acme.dev
+  before_script:
+    - apk add --no-cache curl zip jq >/dev/null
+
+redocs-hub-publish:
+  extends: .redocs-hub
+  rules:
+    - if: '$CI_COMMIT_TAG =~ /^v/'
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+  script:
+    - sh .redocs/hub-publish.sh "${CI_COMMIT_TAG:-latest}"
+
+redocs-hub-preview:
+  extends: .redocs-hub
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+  script:
+    - sh .redocs/hub-publish.sh "pr-$CI_MERGE_REQUEST_IID"
+  environment:
+    name: review/$CI_MERGE_REQUEST_IID
+    url: https://docs.acme.dev/b/acme/pr-$CI_MERGE_REQUEST_IID/
+    on_stop: stop_preview
+
+stop_preview:
+  extends: .redocs-hub
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+      when: manual
+  allow_failure: true
+  variables:
+    GIT_STRATEGY: none
+    ALIAS_URL: https://docs.acme.dev/api/books/acme/aliases/pr-$CI_MERGE_REQUEST_IID
+  before_script:
+    - apk add --no-cache curl >/dev/null
+  script:
+    - |
+      token="${REDOCS_HUB_TOKEN:-$REDOCS_HUB_ID_TOKEN}"
+      code=$(curl -sS -o /dev/null -w '%{http_code}' --connect-timeout 10 --retry 5 --retry-connrefused -X DELETE -H "Authorization: Bearer $token" "$ALIAS_URL")
+      case "$code" in 2??|404) echo "Preview removed (HTTP $code)" ;; *) echo "Hub answered HTTP $code" >&2; exit 1 ;; esac
+  environment:
+    name: review/$CI_MERGE_REQUEST_IID
+    action: stop

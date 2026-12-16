@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="en" data-milestone="v1">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="generator" content="ReDocs">
+<title>Deployment · ReDocs Hub System Design Book (v1 (ReDocs 0.5.0))</title>
+<script>try{var t=localStorage.getItem('redocs-theme');if(t)document.documentElement.dataset.theme=t;}catch(e){}</script>
+<script>try{var w=Number(localStorage.getItem('redocs-chat-width'));if(w>0)document.documentElement.style.setProperty('--rd-chat-width',w+'px');var c=JSON.parse(sessionStorage.getItem("redocs-chat-state:redocs-hub")||'null');if(c&&c.open&&!/[?&]embed=1/.test(location.search))document.documentElement.classList.add('rd-chat-open');}catch(e){}</script>
+<link rel="stylesheet" href="../../_redocs/redocs.css">
+</head>
+<body>
+<a class="rd-skip" href="#rd-main">Skip to content</a>
+<header class="rd-header">
+  <button class="rd-menu" type="button" aria-controls="rd-nav" aria-expanded="false" aria-label="Toggle navigation">☰</button>
+  <a class="rd-brand" href="../index.html">ReDocs Hub System Design Book</a>
+  <nav class="rd-milestones" aria-label="Milestones"><ul><li><a class="rd-ms rd-ms--current is-active" href="topology.html" aria-current="true" title="The hub as first built: one container, SQLite, Entra ID or no sign-in, CI publishing from GitHub and GitLab.">v1 (ReDocs 0.5.0)</a></li></ul></nav>
+  <div class="rd-search" role="search">
+    <label class="rd-visually-hidden" for="rd-search-input">Search this book</label>
+    <input id="rd-search-input" type="search" placeholder="Search…" autocomplete="off" data-base="../" aria-controls="rd-search-results">
+    <ul id="rd-search-results" class="rd-search__results" role="listbox" hidden></ul>
+  </div>
+  <button class="rd-theme" type="button" aria-label="Toggle dark mode">◐</button>
+  <button class="rd-chat-toggle" type="button" aria-controls="rd-chat" aria-expanded="false" hidden>✦ Ask AI</button>
+</header>
+<div class="rd-layout">
+<nav class="rd-nav" id="rd-nav" aria-label="Book contents"><ul><li class="rd-nav__chapter"><span class="rd-nav__chapter-title">Vision</span><ul><li><a href="../vision/why.html">Why this system exists</a></li></ul></li><li class="rd-nav__chapter"><span class="rd-nav__chapter-title">Overview</span><ul><li><a href="../overview/system-context.html">System context</a></li></ul></li><li class="rd-nav__chapter"><span class="rd-nav__chapter-title">Services</span><ul><li><a href="../services/overview.html">Services</a></li></ul></li><li class="rd-nav__chapter"><span class="rd-nav__chapter-title">Flows</span><ul><li><a href="../flows/overview.html">Key flows</a></li><li><a href="../flows/publish.html">Publish a book from CI</a></li><li><a href="../flows/read-and-access.html">Read a book: sign-in and access</a></li><li><a href="../flows/ask-ai.html">Ask AI through the hub</a></li></ul></li><li class="rd-nav__chapter"><span class="rd-nav__chapter-title">Deployment</span><ul><li><a href="topology.html" aria-current="page" class="is-active">Deployment</a></li><li><a href="operate.html">Operate: backup, restore, retention</a></li></ul></li><li class="rd-nav__chapter"><span class="rd-nav__chapter-title">Data</span><ul><li><a href="../data/storage.html">Data and storage</a></li></ul></li><li class="rd-nav__chapter"><span class="rd-nav__chapter-title">Decisions</span><ul><li><a href="../decisions/simple-single-container.html">Decision: one container, SQLite, no groups</a></li></ul></li><li class="rd-nav__chapter"><span class="rd-nav__chapter-title">Catalog</span><ul><li><a href="../catalog/index.html">All entities</a></li><li><a href="../catalog/datastore.html">datastore</a></li><li><a href="../catalog/integration.html">integration</a></li><li><a href="../catalog/network-zone.html">network-zone</a></li><li><a href="../catalog/service.html">service</a></li></ul></li></ul></nav>
+<main id="rd-main" class="rd-main" tabindex="-1">
+  <div class="rd-context"><span class="rd-badge rd-badge--ms rd-badge--current">v1 (ReDocs 0.5.0) · current</span><span class="rd-kind">infra</span><div class="rd-copy" data-rd-copy hidden>
+  <button type="button" class="rd-copy__main" data-rd-copy-action="path-content" title="Copy page path and content for an AI">⧉ Copy for AI</button>
+  <button type="button" class="rd-copy__toggle" aria-haspopup="true" aria-expanded="false" aria-label="More copy options">▾</button>
+  <ul class="rd-copy__menu" role="menu" hidden>
+    <li role="none"><button role="menuitem" type="button" data-rd-copy-action="path-content">Path + content (Markdown)</button></li>
+    <li role="none"><button role="menuitem" type="button" data-rd-copy-action="ai-context">AI context block</button></li>
+    <li role="none"><button role="menuitem" type="button" data-rd-copy-action="content">Content only</button></li>
+    <li role="none"><button role="menuitem" type="button" data-rd-copy-action="path">Path only (page: ref)</button></li>
+    <li role="none"><button role="menuitem" type="button" data-rd-copy-action="citation">Citation link</button></li>
+    <li role="none"><button role="menuitem" type="button" data-rd-copy-action="deep-link">Deep link (file://)</button></li>
+  </ul>
+  <span class="rd-copy__status" role="status" aria-live="polite"></span>
+</div></div>
+  
+  <article class="rd-article">
+<h1 id="deployment">Deployment</h1>
+<figure class="rd-embed"><iframe class="rd-embed__frame" src="../../artifacts/hub-deployment/hub-deployment.html" title="ReDocs Hub: deployment" height="760" data-max-height="760" loading="lazy"></iframe><figcaption>Deployment: one container behind a TLS proxy, one volume</figcaption><a class="rd-embed__open" href="../../artifacts/hub-deployment/hub-deployment.html" target="_blank" rel="noopener">Open full screen</a></figure><h2 id="shape">Shape</h2>
+<ul>
+<li><a class="rd-entity rd-entity--network-zone" href="../catalog/network-zone.html#zone-edge" title="Edge (TLS termination)">Edge (TLS termination)</a>: <a class="rd-entity rd-entity--service" href="../catalog/service.html#svc-reverse-proxy" title="Reverse proxy (TLS)">Reverse proxy (TLS)</a> (nginx, Caddy, Azure Container Apps ingress, …) terminates TLS and forwards to port 8080.</li>
+<li><a class="rd-entity rd-entity--network-zone" href="../catalog/network-zone.html#zone-hub-container" title="Hub container">Hub container</a>: <a class="rd-entity rd-entity--service" href="../catalog/service.html#svc-hub-server" title="Hub server">Hub server</a> as <strong>one replica</strong>, image <code>node:24-slim</code>, user <code>node</code> (uid 1000), <code>HEALTHCHECK</code> on <code>GET /healthz</code>.</li>
+<li>Volume <code>/data</code>: <a class="rd-entity rd-entity--datastore" href="../catalog/datastore.html#ds-hub-db" title="hub.db (SQLite)">hub.db (SQLite)</a>, <a class="rd-entity rd-entity--datastore" href="../catalog/datastore.html#ds-book-store" title="Book store (books/ on /data)">Book store (books/ on /data)</a>, <a class="rd-entity rd-entity--datastore" href="../catalog/datastore.html#ds-backups" title="Backups (.tar.gz)">Backups (.tar.gz)</a>.</li>
+<li>Outbound: <a class="rd-entity rd-entity--integration" href="../catalog/integration.html#int-entra-id" title="Azure AD / Entra ID">Azure AD / Entra ID</a> (sign-in), the CI issuers' JWKS (<a class="rd-entity rd-entity--integration" href="../catalog/integration.html#int-github-actions" title="GitHub Actions OIDC">GitHub Actions OIDC</a>, <a class="rd-entity rd-entity--integration" href="../catalog/integration.html#int-gitlab-ci" title="GitLab CI OIDC">GitLab CI OIDC</a>), and optionally <a class="rd-entity rd-entity--integration" href="../catalog/integration.html#int-llm-provider" title="LLM provider">LLM provider</a>.</li>
+</ul>
+<h2 id="step-by-step">Step by step</h2>
+<ol>
+<li>
+<p><strong>Register the app in Entra ID</strong> (skip with <code>auth.mode: none</code>): single tenant, Web redirect URI <code>&lt;publicUrl&gt;/auth/callback</code>, a client secret. No API permissions, app roles or group claims.</p>
+</li>
+<li>
+<p><strong>Write <code>hub.yaml</code></strong> from <a href="https://github.com/hdduytran/redocs/blob/main/hub/hub.example.yaml"><code>hub/hub.example.yaml</code></a>: <code>publicUrl</code>, <code>auth</code>, <code>admins</code>, <code>teams</code>, <code>ci.trustedIssuers</code> with <code>namespaces</code>, optional <code>llm</code>, <code>backup</code>, and <code>trustProxy</code> set to the proxy's addresses.</p>
+</li>
+<li>
+<p><strong>Build and run</strong> from the repository root (the hub imports <code>skill/redocs/lib</code>):</p>
+<pre><code class="language-bash">docker build -f hub/Dockerfile -t redocs-hub .
+docker run -d --name redocs-hub \
+  -v hub-data:/data \
+  -v &quot;$PWD/hub.yaml:/etc/redocs-hub/hub.yaml:ro&quot; \
+  -e REDOCS_HUB_ENTRA_CLIENT_SECRET -e REDOCS_HUB_COOKIE_SECRET \
+  -p 8080:8080 redocs-hub
+</code></pre>
+</li>
+<li>
+<p><strong>Put TLS in front</strong> with the reverse proxy and point DNS at it.</p>
+</li>
+<li>
+<p><strong>Connect books</strong>: in each book repository run <code>redocs ci . --hub https://&lt;your hub&gt; --provider github|gitlab|both</code>, commit, push. The book appears at <code>/b/&lt;id&gt;/latest/</code>.</p>
+</li>
+<li>
+<p><strong>Check</strong>: <code>GET /healthz</code> returns <code>{&quot;ok&quot;:true,…}</code>; sign in, open <code>/admin</code>.</p>
+</li>
+</ol>
+<div class="rd-table-wrap"><table>
+<thead>
+<tr>
+<th>Variable</th>
+<th>When</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>REDOCS_HUB_ENTRA_CLIENT_SECRET</code></td>
+<td><code>auth.mode: entra</code></td>
+</tr>
+<tr>
+<td><code>REDOCS_HUB_COOKIE_SECRET</code></td>
+<td>recommended (otherwise every restart signs everyone out)</td>
+</tr>
+<tr>
+<td><code>REDOCS_HUB_ADMIN_TOKEN</code></td>
+<td><code>auth.mode: none</code> (admin API)</td>
+</tr>
+<tr>
+<td><code>REDOCS_HUB_LLM_KEY</code></td>
+<td>with <code>llm</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>Without Docker: <code>cd hub &amp;&amp; npm ci &amp;&amp; node bin/redocs-hub.mjs serve --config hub.yaml</code> (Node 24+, and <code>npm ci</code> in <code>skill/redocs</code>).</p>
+<p>Without any server: <code>redocs collection build collection.json --out public/</code> produces a static portal of <code>public</code> and <code>org</code> books for GitHub Pages, GitLab Pages or Azure Static Web Apps (template in <code>skill/redocs/templates/docs-hub/</code>).</p>
+<p>Full reference: <a href="https://github.com/hdduytran/redocs/blob/main/docs/deployment-guide.md"><code>docs/deployment-guide.md</code></a>.</p>
+
+  </article>
+  <footer class="rd-page-footer"><dl class="rd-meta"><dt>Status</dt><dd>draft</dd><dt>Updated</dt><dd>2026-12-04</dd></dl></footer>
+  <section class="rd-comments" aria-label="Comments"><h2 class="rd-comments__title">Comments</h2><p class="rd-muted">No comments yet. Add one with <code>redocs comment &lt;book&gt; &lt;page-id&gt; --author "..." --body "..."</code> and commit it.</p></section>
+  <p class="rd-credit">Built with <a href="https://github.com/hdduytran/redocs" target="_blank" rel="noopener">ReDocs</a> · host every book of your organization in one place with <a href="https://github.com/hdduytran/redocs/tree/main/hub" target="_blank" rel="noopener">ReDocs Hub</a></p>
+</main>
+<aside class="rd-toc" aria-label="On this page"><p class="rd-toc__title">On this page</p><ul><li class="rd-toc__l2"><a href="#shape">Shape</a></li><li class="rd-toc__l2"><a href="#step-by-step">Step by step</a></li></ul></aside>
+</div>
+<script type="application/json" id="rd-copy-meta">{"pageRef":"page:network/topology","title":"Deployment","milestone":"v1","kind":"infra","entities":[],"bookTitle":"ReDocs Hub System Design Book","sourceFormat":"md"}</script>
+<script type="text/plain" id="rd-copy-source"># Deployment
+
+```redocs-embed
+{&quot;artifact&quot;: &quot;hub-deployment&quot;, &quot;caption&quot;: &quot;Deployment: one container behind a TLS proxy, one volume&quot;, &quot;height&quot;: 760}
+```
+
+## Shape
+
+- [[zone:edge]]: [[svc:reverse-proxy]] (nginx, Caddy, Azure Container Apps ingress, …) terminates TLS and forwards to port 8080.
+- [[zone:hub-container]]: [[svc:hub-server]] as **one replica**, image `node:24-slim`, user `node` (uid 1000), `HEALTHCHECK` on `GET /healthz`.
+- Volume `/data`: [[ds:hub-db]], [[ds:book-store]], [[ds:backups]].
+- Outbound: [[int:entra-id]] (sign-in), the CI issuers&#39; JWKS ([[int:github-actions]], [[int:gitlab-ci]]), and optionally [[int:llm-provider]].
+
+## Step by step
+
+1. **Register the app in Entra ID** (skip with `auth.mode: none`): single tenant, Web redirect URI `&lt;publicUrl&gt;/auth/callback`, a client secret. No API permissions, app roles or group claims.
+2. **Write `hub.yaml`** from [`hub/hub.example.yaml`](https://github.com/hdduytran/redocs/blob/main/hub/hub.example.yaml): `publicUrl`, `auth`, `admins`, `teams`, `ci.trustedIssuers` with `namespaces`, optional `llm`, `backup`, and `trustProxy` set to the proxy&#39;s addresses.
+3. **Build and run** from the repository root (the hub imports `skill/redocs/lib`):
+
+   ```bash
+   docker build -f hub/Dockerfile -t redocs-hub .
+   docker run -d --name redocs-hub \
+     -v hub-data:/data \
+     -v &quot;$PWD/hub.yaml:/etc/redocs-hub/hub.yaml:ro&quot; \
+     -e REDOCS_HUB_ENTRA_CLIENT_SECRET -e REDOCS_HUB_COOKIE_SECRET \
+     -p 8080:8080 redocs-hub
+   ```
+
+4. **Put TLS in front** with the reverse proxy and point DNS at it.
+5. **Connect books**: in each book repository run `redocs ci . --hub https://&lt;your hub&gt; --provider github|gitlab|both`, commit, push. The book appears at `/b/&lt;id&gt;/latest/`.
+6. **Check**: `GET /healthz` returns `{&quot;ok&quot;:true,…}`; sign in, open `/admin`.
+
+| Variable | When |
+|---|---|
+| `REDOCS_HUB_ENTRA_CLIENT_SECRET` | `auth.mode: entra` |
+| `REDOCS_HUB_COOKIE_SECRET` | recommended (otherwise every restart signs everyone out) |
+| `REDOCS_HUB_ADMIN_TOKEN` | `auth.mode: none` (admin API) |
+| `REDOCS_HUB_LLM_KEY` | with `llm` |
+
+Without Docker: `cd hub &amp;&amp; npm ci &amp;&amp; node bin/redocs-hub.mjs serve --config hub.yaml` (Node 24+, and `npm ci` in `skill/redocs`).
+
+Without any server: `redocs collection build collection.json --out public/` produces a static portal of `public` and `org` books for GitHub Pages, GitLab Pages or Azure Static Web Apps (template in `skill/redocs/templates/docs-hub/`).
+
+Full reference: [`docs/deployment-guide.md`](https://github.com/hdduytran/redocs/blob/main/docs/deployment-guide.md).
+</script>
+<script src="../search-index.js"></script>
+<script src="../../_redocs/redocs.js"></script>
+<aside id="rd-chat" class="rd-chat" aria-labelledby="rd-chat-title" hidden>
+  <div class="rd-chat__resize" role="separator" aria-orientation="vertical" aria-label="Resize chat panel (arrow keys)" tabindex="0"></div>
+  <div class="rd-chat__head">
+    <h2 id="rd-chat-title" class="rd-chat__title">Ask this book</h2>
+    <button type="button" class="rd-chat__history-btn" aria-pressed="false" aria-controls="rd-chat-history">History</button>
+    <button type="button" class="rd-chat__new">New chat</button>
+    <button type="button" class="rd-chat__expand" aria-pressed="false" aria-label="Widen chat panel" title="Widen / narrow">⇔</button>
+    <button type="button" class="rd-chat__close" aria-label="Close chat">×</button>
+  </div>
+  <details class="rd-chat__settings">
+    <summary>Model settings</summary>
+    <label>Provider <select name="provider"><option value="anthropic">Anthropic (your API key)</option><option value="openai-compatible">OpenAI-compatible (vLLM, Ollama, LM Studio, gateway)</option></select></label>
+    <label>Endpoint <input name="endpoint" type="url" autocomplete="off" spellcheck="false" placeholder="http://host:8000 or …/v1/chat/completions"></label>
+    <div class="rd-chat__model">
+      <label for="rd-chat-model">Model</label>
+      <div class="rd-chat__model-row"><select id="rd-chat-model" name="model"></select><button type="button" class="rd-chat__models-refresh" aria-label="Reload models from the endpoint" title="Reload models (GET /v1/models)">↻</button></div>
+      <span class="rd-chat__models-status rd-muted" role="status" aria-live="polite"></span>
+    </div>
+    <label>API key <input name="key" type="password" autocomplete="off" spellcheck="false"></label>
+    <label class="rd-chat__check"><input name="remember" type="checkbox"> Remember the key on this device</label>
+    <label class="rd-chat__check"><input name="stream" type="checkbox" checked> Stream replies as they are written</label>
+  </details>
+  <section id="rd-chat-history" class="rd-chat__history" aria-label="Chat history" hidden>
+    <div class="rd-chat__history-bar">
+      <label class="rd-visually-hidden" for="rd-chat-history-filter">Filter conversations</label>
+      <input id="rd-chat-history-filter" type="search" placeholder="Filter conversations…" autocomplete="off">
+      <button type="button" class="rd-chat__history-clear">Clear all</button>
+    </div>
+    <ul class="rd-chat__history-list"></ul>
+    <p class="rd-chat__history-note rd-muted">Conversations are saved in this browser only.</p>
+  </section>
+  <div class="rd-chat__log" role="log" aria-live="polite" aria-label="Conversation"></div>
+  <div class="rd-chat__status" role="status" aria-live="polite" hidden><span class="rd-chat__dots" aria-hidden="true"><span></span><span></span><span></span></span><span class="rd-chat__status-text"></span><span class="rd-chat__elapsed"></span></div>
+  <form class="rd-chat__form">
+    <label class="rd-visually-hidden" for="rd-chat-input">Your question</label>
+    <textarea id="rd-chat-input" rows="3" placeholder="Ask about this system… (Enter to send, Shift+Enter for a new line)"></textarea>
+    <div class="rd-chat__actions"><button type="submit" class="rd-chat__send">Send</button><button type="button" class="rd-chat__stop" hidden>Stop</button></div>
+  </form>
+  <p class="rd-chat__privacy rd-muted"></p>
+</aside>
+<script type="application/json" id="rd-chat-config">{"page":"page:network/topology","base":"../"}</script>
+<script src="../agent-index.js"></script>
+<script src="../../_redocs/redocs-query.js"></script>
+<script src="../../_redocs/redocs-chat-stream.js"></script>
+<script src="../../_redocs/redocs-chat-agent.js"></script>
+<script src="../../_redocs/redocs-chat-store.js"></script>
+<script src="../../_redocs/markdown-it.min.js"></script>
+<script src="../../_redocs/redocs-chat-render.js"></script>
+<script src="../../_redocs/redocs-chat.js"></script>
+</body>
+</html>

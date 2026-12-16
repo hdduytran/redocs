@@ -1,0 +1,17 @@
+[
+  {
+    "id": "ds:hub-db",
+    "type": "datastore",
+    "name": "hub.db (SQLite)"
+  },
+  {
+    "id": "ds:book-store",
+    "type": "datastore",
+    "name": "Book store (books/ on /data)"
+  },
+  {
+    "id": "ds:backups",
+    "type": "datastore",
+    "name": "Backups (.tar.gz)"
+  }
+]

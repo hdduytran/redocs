@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "redocs/collection.schema.json",
+  "title": "ReDocs static collection (collection.json)",
+  "description": "Lists the books a static (serverless) collection portal is built from. Each entry names exactly one source: a local book folder, a built bundle/zip, or a Git repository. Static mode has no per-book access control.",
+  "type": "object",
+  "required": ["schema", "title", "books"],
+  "additionalProperties": false,
+  "patternProperties": { "^x-": true },
+  "properties": {
+    "$schema": { "type": "string" },
+    "schema": { "const": "redocs/collection" },
+    "title": { "type": "string", "minLength": 1 },
+    "books": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": ["dir"],
+            "additionalProperties": false,
+            "properties": { "dir": { "type": "string", "minLength": 1, "description": "Book folder (containing book.json), relative to collection.json." } }
+          },
+          {
+            "type": "object",
+            "required": ["zip"],
+            "additionalProperties": false,
+            "properties": { "zip": { "type": "string", "minLength": 1, "description": "URL or path of a bundle or `redocs pack` zip." } }
+          },
+          {
+            "type": "object",
+            "required": ["git"],
+            "additionalProperties": false,
+            "properties": {
+              "git": { "type": "string", "minLength": 1, "description": "Clone URL." },
+              "ref": { "type": "string", "minLength": 1, "description": "Branch, tag or commit. Default: the remote's default branch." },
+              "path": { "type": "string", "minLength": 1, "description": "Book folder inside the repository. Default: the repository root." }
+            }
+          }
+        ]
+      }
+    }
+  }
+}

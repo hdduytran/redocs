@@ -28,6 +28,7 @@ Schemas: `<skill-dir>/schemas/*.schema.json`. Unknown fields are rejected except
 - `plugins`: per-plugin settings, e.g. `{"archify": {"path": "~/.kiro/crew/skills/archify"}}`.
 - `publish` (optional): `{"dir": "site"}` names a committed folder that mirrors `dist/`. When set, `redocs finalize` copies the built site into it after the browser check passes, so readers open `<dir>/index.html` straight from the repo and no one runs rsync by hand. `check` reports `RD015` when it is missing or stale. Omit it to keep `dist/`-only (git-ignored) behaviour.
 - `chat` (optional, on by default; `{"enabled": false}` removes the panel): `{enabled, provider, model, endpoint, maxToolRounds, maxTokens}` for the reader's Ask AI panel; see agent-query-and-chat.md.
+- `collection` (optional): `{team, tags, owners, access: {visibility, teams, users}}` groups the book in a collection or hub and declares who may read it there (`public`, `org` default, `restricted`). `check` reports `RD016` for an unusable `access`. See [collection-and-hub.md](collection-and-hub.md).
 
 ## page.json
 

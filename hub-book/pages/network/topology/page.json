@@ -1,0 +1,10 @@
+{
+  "id": "network/topology",
+  "title": "Deployment",
+  "kind": "infra",
+  "status": "draft",
+  "variants": {
+    "v1": "v1.md"
+  },
+  "updated": "2026-12-04"
+}

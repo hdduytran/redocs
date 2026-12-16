@@ -1,0 +1,35 @@
+# Development only: the hub plus a fake Entra ID / CI OIDC issuer.
+#   docker compose -f hub/docker-compose.yml up --build
+#   open http://localhost:8080   (sign in as alice@acme.com, an admin)
+#   curl 'http://localhost:9401/next-user?email=bob@acme.com'    next sign-in is bob (team payments)
+#   TOKEN=$(curl -s 'http://localhost:9401/ci-token?repository=acme/handbook&ref=refs/heads/main')
+#   REDOCS_HUB_TOKEN=$TOKEN node skill/redocs/bin/redocs.mjs publish <book> --hub http://localhost:8080
+# The hub shares the issuer's network namespace, so http://localhost:9400 is the same URL for
+# the browser and for the hub's discovery requests.
+name: redocs-hub-dev
+services:
+  fake-issuer:
+    build: { context: .., dockerfile: hub/Dockerfile }
+    command: ["node", "hub/dev/run-fake-entra-and-ci-issuer.mjs"]
+    environment:
+      FAKE_ISSUER: http://localhost:9400
+      FAKE_CLIENT_ID: hub-client
+      FAKE_CLIENT_SECRET: dev-secret
+    ports:
+      - "8080:8080"   # the hub (it shares this service's network)
+      - "9400:9400"   # fake issuer
+      - "9401:9401"   # dev helper: next user, CI tokens
+    healthcheck:
+      disable: true
+  hub:
+    build: { context: .., dockerfile: hub/Dockerfile }
+    network_mode: service:fake-issuer
+    depends_on: [fake-issuer]
+    environment:
+      REDOCS_HUB_ENTRA_CLIENT_SECRET: dev-secret
+      REDOCS_HUB_COOKIE_SECRET: dev-cookie-secret
+    volumes:
+      - ./dev/hub.dev.yaml:/etc/redocs-hub/hub.yaml:ro
+      - hub-data:/data
+volumes:
+  hub-data:

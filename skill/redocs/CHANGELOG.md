@@ -9,6 +9,40 @@ existing book. Step kinds:
 
 The machine-readable version is `lib/upgrade-migrations.mjs`. A test keeps the two in sync.
 
+## 0.5.0 — 2026-12-04
+
+### Added
+- Every built page ends with a short credit line linking to the ReDocs repository and to
+  ReDocs Hub. They are plain `<a>` links, so the book still loads nothing remote (RD009).
+- `book.json` `collection` block: `team`, `tags`, `owners` and `access` (`public`, `org` or
+  `restricted` with `teams`/`users`; default `org`). A hub or static collection uses it to group
+  and authorize the book. Check `RD016` flags a restricted book with nobody listed (error) and
+  `teams`/`users` that a non-restricted book ignores (warning).
+- `redocs pack <book> --bundle` adds `<id>-book/redocs-bundle.json` (schema
+  `schemas/bundle.schema.json`): what a hub needs to catalog and authorize a built book.
+- `redocs publish <book> --hub <url> [--channel latest|<tag>|pr-<n>]` uploads the bundle to a
+  ReDocs hub. The token comes from `--token`, `REDOCS_HUB_TOKEN`, `REDOCS_HUB_ID_TOKEN` (GitLab
+  `id_tokens`) or the GitHub Actions OIDC token, in that order.
+- `redocs ci <book> --hub <url>` also writes a hub pipeline (`.github/workflows/redocs-hub.yml`,
+  jobs in `.gitlab-ci.yml`) and `.redocs/hub-publish.sh`, a POSIX script that needs only `curl`,
+  `zip` and `jq` on the runner: the default branch publishes `latest`, `v*` tags publish their
+  tag, PRs/MRs publish a `pr-<n>` preview that is deleted when they close.
+- `redocs collection build <collection.json> --out <dir>` builds a static portal (catalog, team
+  and entity pages, cross-book search) for many `public`/`org` books;
+  `templates/docs-hub/` is a ready repository for GitHub Pages or GitLab Pages.
+- Ask AI served by a ReDocs hub: when the page carries `window.REDOCS_HOST.chat` (the hub's
+  `/_hub/host.js`), the panel uses the organization's model through the hub with no key, and
+  Model settings offer "Use my own key instead". Without a hub nothing changes.
+
+### Fixed
+- A streaming answer no longer ends with a stray newline (markdown-it output is trimmed like the
+  built-in renderer's).
+
+### Upgrade steps
+- optional `collection-for-hub`: add a `collection` block to `book.json` to publish to a hub or a
+  static collection, then run `redocs ci . --hub <url>`.
+- Every upgrade stamps `"redocsVersion"` in `book.json`.
+
 ## 0.4.0 — 2026-11-10
 
 ### Changed

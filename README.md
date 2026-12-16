@@ -18,12 +18,16 @@ so it can be zipped and read anywhere, or published as a static site.
 | [docs/system-architecture.md](docs/system-architecture.md) | Boundaries and the decision ledger |
 | [docs/codebase-summary.md](docs/codebase-summary.md) | Where each concern lives |
 | [docs/code-standards.md](docs/code-standards.md) | Engineering rules and testing policy |
+| [hub-book/](hub-book/) (open `hub-book/site/index.html`) | The ReDocs Hub design book: system context, publish and access flows, deployment diagram and runbook |
+| [docs/deployment-guide.md](docs/deployment-guide.md) | Running the optional ReDocs hub: Docker, Entra ID, `hub.yaml`, backup |
 | [skill/redocs/SKILL.md](skill/redocs/SKILL.md) | The contract an agent follows when it uses the skill |
 
 ## Layout
 
 ```text
 skill/redocs/          the installable skill (SKILL.md, CLI, schemas, templates, theme, plugins)
+hub-book/              the ReDocs Hub design book, written with ReDocs (built copy in hub-book/site/)
+hub/                   the optional ReDocs hub server (one container; see docs/deployment-guide.md)
 docs/                  contributor documentation
 spikes/file-protocol/  file:// behaviour spike and results
 ```
@@ -32,8 +36,11 @@ spikes/file-protocol/  file:// behaviour spike and results
 
 ```bash
 cd skill/redocs && npm ci          # markdown-it, ajv, yazl (pinned)
-cd ../.. && npm test               # all suites; Chrome/archify suites skip when unavailable
+cd ../../hub && npm ci             # hub server dependencies (pinned; Node 24+)
+cd .. && npm test                  # all suites; Chrome/archify suites skip when unavailable
 ```
+
+`npm run test:skill` and `npm run test:hub` run one side only.
 
 Inside a sandboxed agent shell Chrome may refuse to start its own sandbox; set
 `REDOCS_CHROME_NO_SANDBOX=1` for `npm test`, `finalize` and `embed archify`.
@@ -48,6 +55,17 @@ open ../my-book/dist/index.html
 
 Diagrams use the [archify](https://github.com/tt-a1i/archify) skill, found through `REDOCS_ARCHIFY`,
 `book.json` `plugins.archify.path`, or `~/.kiro/crew/skills/archify`.
+
+## ReDocs hub (optional)
+
+Books stay plain static HTML. For an organization with many books, the hub in [`hub/`](hub/)
+receives bundles from CI (GitHub Actions / GitLab OIDC, no stored secret), serves every version
+behind Azure AD (Entra ID) sign-in or no sign-in, applies per-book access from each book's
+`collection` block, and adds a portal with cross-book search, a query API, MCP over HTTP at
+`/mcp`, and an optional shared model for Ask AI. Run it from the image built by
+`docker build -f hub/Dockerfile .`; see [docs/deployment-guide.md](docs/deployment-guide.md).
+A book joins with `redocs ci . --hub <url>`
+([collection-and-hub.md](skill/redocs/references/collection-and-hub.md)).
 
 ## Install as a skill
 

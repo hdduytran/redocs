@@ -1,0 +1,35 @@
+# Build the static ReDocs collection portal and deploy it to GitLab Pages.
+# Runs on a pipeline schedule (CI/CD > Schedules), on a pipeline trigger from a book project:
+#   curl -X POST --fail -F token=$TRIGGER_TOKEN -F ref=main \
+#     "$CI_API_V4_URL/projects/<this-project-id>/trigger/pipeline"
+# from the web UI, and when collection.json changes on the default branch.
+# Only `public` and `org` books are published; `restricted` books need a ReDocs hub.
+
+variables:
+  # The ReDocs skill used to build the portal; pin REDOCS_REF to a release tag for repeatable builds.
+  REDOCS_REPO: https://github.com/hdduytran/redocs.git
+  REDOCS_REF: main
+
+pages:
+  image: node:24-bookworm-slim
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "schedule"'
+    - if: '$CI_PIPELINE_SOURCE == "trigger" || $CI_PIPELINE_SOURCE == "pipeline"'
+    - if: '$CI_PIPELINE_SOURCE == "web" || $CI_PIPELINE_SOURCE == "api"'
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+      changes: [collection.json, .gitlab-ci.yml]
+  before_script:
+    - apt-get update -qq && apt-get install -y -qq git ca-certificates >/dev/null
+    - git clone --depth 1 --branch "$REDOCS_REF" "$REDOCS_REPO" /tmp/redocs
+    - (cd /tmp/redocs/skill/redocs && npm ci --omit=dev)
+    # Private book projects on this GitLab: the job token reads every project that allows this
+    # one in Settings > CI/CD > Job token permissions. Other hosts need their own token variable.
+    - git config --global url."https://gitlab-ci-token:${CI_JOB_TOKEN}@${CI_SERVER_HOST}/".insteadOf "https://${CI_SERVER_HOST}/"
+  script:
+    - node /tmp/redocs/skill/redocs/bin/redocs.mjs collection build collection.json --out public
+  artifacts:
+    paths:
+      - public
+  environment:
+    name: docs-hub
+    url: $CI_PAGES_URL

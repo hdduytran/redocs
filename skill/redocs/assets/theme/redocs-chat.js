@@ -3,6 +3,9 @@
  *   tool loop  RedocsChatAgent (the only network code), streaming via RedocsChatStream
  *   history    RedocsChatStore (localStorage, this browser only)
  *   rendering  RedocsChatRender (escaped Markdown subset, page:/entity: links)
+ * Served by a ReDocs hub, window.REDOCS_HOST.chat (from /_hub/host.js) offers the organization's
+ * LLM proxy: Model settings then show "organization key" with a switch to the reader's own key.
+ * Without REDOCS_HOST (file://, static hosting) the panel behaves exactly as before.
  * On wide screens the panel docks right and pushes the page left; its width is resizable and
  * remembered. The open state, current conversation id and draft follow the reader across pages
  * (sessionStorage, per tab). */
@@ -54,6 +57,20 @@
     remember: $('[name="remember"]'),
     stream: $('[name="stream"]'),
   };
+  var hostChat = (function () {
+    var c = window.REDOCS_HOST && window.REDOCS_HOST.chat;
+    return c && typeof c === 'object' && typeof c.endpoint === 'string' && Agent.DEFAULTS[c.provider] ? c : null;
+  }());
+  var orgBox = null;
+  if (hostChat) {
+    orgBox = document.createElement('div');
+    orgBox.className = 'rd-chat__org';
+    orgBox.innerHTML = '<p class="rd-chat__org-note rd-muted"></p><label class="rd-chat__check"><input name="own-key" type="checkbox"> Use my own key instead</label>';
+    details.querySelector('summary').insertAdjacentElement('afterend', orgBox);
+    fields.ownKey = orgBox.querySelector('[name="own-key"]');
+  }
+  /** True while the organization's proxy (cookie auth, no key) is in use. */
+  function usingOrg() { return Boolean(hostChat) && !fields.ownKey.checked; }
 
   // ---- storage ------------------------------------------------------------------------------------
 
@@ -76,7 +93,10 @@
   try { saved = JSON.parse(getItem('local', SETTINGS_KEY) || '{}'); } catch (e) { saved = {}; }
 
   function settings() {
-    return Agent.resolveSettings(config.chat, { provider: fields.provider.value, endpoint: fields.endpoint.value.trim(), model: fields.model.value.trim(), stream: fields.stream.checked });
+    var reader = { provider: fields.provider.value, endpoint: fields.endpoint.value.trim(), model: fields.model.value.trim(), stream: fields.stream.checked };
+    if (!hostChat) return Agent.resolveSettings(config.chat, reader);
+    reader.ownKey = !usingOrg();
+    return Agent.resolveSettings(config.chat, reader, hostChat);
   }
   function keyFor(provider) {
     return getItem('session', KEY_PREFIX + provider) || getItem('local', KEY_PREFIX + provider) || '';
@@ -109,7 +129,7 @@
     var s = settings();
     var apiKey = fields.key.value.trim();
     var ticket = ++modelsRequest;
-    if (s.provider === 'anthropic' && !apiKey) {
+    if (s.provider === 'anthropic' && !apiKey && s.auth !== 'cookie') {
       modelsStatus.textContent = 'Enter the API key to list models.';
       return;
     }
@@ -130,7 +150,23 @@
     }
   }
 
+  /** Organization mode: hide provider/endpoint/key; the model list comes from the hub. */
+  function fillOrg() {
+    var org = usingOrg();
+    [fields.provider, fields.endpoint, fields.key, fields.remember].forEach(function (f) { f.closest('label').style.display = org ? 'none' : ''; });
+    orgBox.querySelector('.rd-chat__org-note').textContent = org
+      ? 'Using your organization\'s key through this hub. No API key needed.'
+      : 'Using your own key: requests go from this browser straight to the endpoint below, not through the hub.';
+    if (!org) return false;
+    setModelOptions(Array.isArray(saved.orgModels) ? saved.orgModels : [], saved.orgModel || hostChat.model || Agent.DEFAULTS[hostChat.provider].model);
+    modelsStatus.textContent = modelList.length ? modelList.length + ' model(s) available.' : 'Press ↻ to list the models your organization offers.';
+    fields.stream.checked = saved.stream !== undefined ? saved.stream !== false : settings().stream;
+    updatePrivacy();
+    return true;
+  }
+
   function fillFields(provider) {
+    if (hostChat && fillOrg()) return;
     var same = provider === saved.provider;
     var s = Agent.resolveSettings(config.chat, same ? saved : { provider: provider });
     fields.provider.value = s.provider;
@@ -143,8 +179,20 @@
     updatePrivacy();
   }
   function persist() {
+    if (hostChat) {
+      saved.ownKey = !usingOrg();
+      if (usingOrg()) {
+        saved.orgModel = fields.model.value.trim();
+        saved.orgModels = modelList;
+        saved.stream = fields.stream.checked;
+        setItem('local', SETTINGS_KEY, JSON.stringify(saved));
+        updatePrivacy();
+        return;
+      }
+    }
     var s = settings();
-    saved = { provider: s.provider, endpoint: s.endpoint, model: fields.model.value.trim(), models: modelList, stream: fields.stream.checked };
+    var org = hostChat ? { ownKey: saved.ownKey, orgModel: saved.orgModel, orgModels: saved.orgModels } : {};
+    saved = Object.assign(org, { provider: s.provider, endpoint: s.endpoint, model: fields.model.value.trim(), models: modelList, stream: fields.stream.checked });
     setItem('local', SETTINGS_KEY, JSON.stringify(saved));
     var key = fields.key.value.trim();
     setItem('session', KEY_PREFIX + s.provider, key);
@@ -152,6 +200,10 @@
     updatePrivacy();
   }
   function updatePrivacy() {
+    if (hostChat && usingOrg()) {
+      privacy.textContent = 'Your question and the book sections the model reads are sent to your organization\'s AI service through this hub when you press Send. Nothing is sent before that.';
+      return;
+    }
     privacy.textContent = 'Your question and the book sections the model reads are sent to ' + hostOf(settings().endpoint)
       + ' when you press Send; the model list is fetched when you set the endpoint or press ↻. Nothing is sent before that.';
   }
@@ -312,7 +364,7 @@
   async function ask(question) {
     var s = settings();
     var apiKey = fields.key.value.trim();
-    if (s.provider === 'anthropic' && !apiKey) {
+    if (s.provider === 'anthropic' && !apiKey && s.auth !== 'cookie') {
       details.open = true;
       fields.key.focus();
       addTurn({ role: 'error', text: 'Enter an API key in Model settings first.' });
@@ -478,7 +530,8 @@
     toggle.setAttribute('aria-expanded', String(show));
     doc.classList.toggle('rd-chat-open', show);
     if (show) {
-      if (settings().provider === 'anthropic' && !fields.key.value) details.open = true;
+      var now = settings();
+      if (now.provider === 'anthropic' && !fields.key.value && now.auth !== 'cookie') details.open = true;
       if (restoring) scrollToEnd(); else if (view === 'chat') input.focus();
     } else if (!restoring) {
       toggle.focus();
@@ -487,6 +540,13 @@
   }
 
   setWidth(width, false);
+  if (hostChat) {
+    fields.ownKey.checked = saved.ownKey === true;
+    fields.ownKey.addEventListener('change', function () {
+      fillFields(saved.provider || (config.chat && config.chat.provider) || 'anthropic');
+      persist();
+    });
+  }
   fillFields(saved.provider || (config.chat && config.chat.provider) || 'anthropic');
   fields.provider.addEventListener('change', function () { fillFields(fields.provider.value); persist(); loadModels(); });
   fields.endpoint.addEventListener('change', function () {

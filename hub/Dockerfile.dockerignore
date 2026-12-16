@@ -1,0 +1,14 @@
+# Build context is the repository root (docker build -f hub/Dockerfile .); BuildKit reads this
+# file because it sits next to the Dockerfile.
+**/node_modules
+**/.DS_Store
+.git
+.claude
+.kiro
+.vscode
+docs
+plans
+spikes
+skill/redocs/test
+hub/test/*.test.mjs
+hub/docker-compose.yml

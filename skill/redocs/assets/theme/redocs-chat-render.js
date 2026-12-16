@@ -100,7 +100,9 @@
       }).join('');
     }
     function markdown(text) {
-      if (md) return md.render(String(text || ''));
+      // markdown-it ends every block with "\n"; trim so both renderers produce the same markup
+      // (a trailing text node would otherwise show up in the bubble's text while streaming).
+      if (md) return md.render(String(text || '')).trim();
       return basicMarkdown(text);
     }
     // Fallback when the markdown-it script failed to load: paragraphs, lists, fences, headings.

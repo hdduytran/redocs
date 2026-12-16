@@ -1,0 +1,76 @@
+# Publish the ReDocs book to https://docs.acme.dev. Written by `redocs ci --hub`.
+# Default branch -> https://docs.acme.dev/b/acme/latest/, tag v* -> /b/acme/<tag>/,
+# pull request -> /b/acme/pr-<n>/ (link commented on the PR, removed when it closes).
+# Auth: the job's OIDC token (audience https://docs.acme.dev); no secret needed. Set the REDOCS_HUB_TOKEN
+# secret only if the hub cannot verify GitHub's tokens. PRs from forks are not published.
+name: ReDocs hub
+
+on:
+  push:
+    branches: ['**'] # filtered to the default branch below
+    tags: ['v*']
+  pull_request:
+    types: [opened, synchronize, reopened, closed]
+
+permissions:
+  contents: read
+  id-token: write
+  pull-requests: write
+
+concurrency:
+  group: redocs-hub-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: false
+
+env:
+  REDOCS_HUB_TOKEN: ${{ secrets.REDOCS_HUB_TOKEN }}
+
+jobs:
+  publish:
+    if: github.event_name == 'push' && (github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || startsWith(github.ref, 'refs/tags/v'))
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Publish to the hub
+        env:
+          CHANNEL: ${{ github.ref_type == 'tag' && github.ref_name || 'latest' }}
+        run: sh .redocs/hub-publish.sh "$CHANNEL"
+
+  preview:
+    if: github.event_name == 'pull_request' && github.event.action != 'closed' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Publish the preview
+        id: publish
+        env:
+          CHANNEL: pr-${{ github.event.pull_request.number }}
+        run: sh .redocs/hub-publish.sh "$CHANNEL"
+      - name: Comment the preview link
+        uses: actions/github-script@v7
+        env:
+          PREVIEW_URL: ${{ steps.publish.outputs.url }}
+        with:
+          script: |
+            const marker = '<!-- redocs-hub-preview -->';
+            const body = `${marker}\nReDocs preview of this pull request: ${process.env.PREVIEW_URL}`;
+            const { owner, repo } = context.repo;
+            const issue_number = context.issue.number;
+            const comments = await github.paginate(github.rest.issues.listComments, { owner, repo, issue_number });
+            const existing = comments.find((c) => c.body && c.body.includes(marker));
+            if (existing) await github.rest.issues.updateComment({ owner, repo, comment_id: existing.id, body });
+            else await github.rest.issues.createComment({ owner, repo, issue_number, body });
+
+  preview-cleanup:
+    if: github.event_name == 'pull_request' && github.event.action == 'closed' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - name: Remove the preview from the hub
+        env:
+          ALIAS_URL: https://docs.acme.dev/api/books/acme/aliases/pr-${{ github.event.pull_request.number }}
+        run: |
+          token="${REDOCS_HUB_TOKEN:-}"
+          if [ -z "$token" ]; then
+            token=$(curl -sSf --retry 3 -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=https%3A%2F%2Fdocs.acme.dev" | jq -r '.value')
+          fi
+          code=$(curl -sS -o /dev/null -w '%{http_code}' --connect-timeout 10 --retry 5 --retry-connrefused -X DELETE -H "Authorization: Bearer $token" "$ALIAS_URL")
+          case "$code" in 2??|404) echo "Preview removed (HTTP $code)" ;; *) echo "Hub answered HTTP $code" >&2; exit 1 ;; esac

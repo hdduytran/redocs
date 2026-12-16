@@ -1,0 +1,23 @@
+{
+  "ok": true,
+  "artifactId": "hub-deployment",
+  "plugin": "archify",
+  "pluginVersion": "3.0.1",
+  "options": {
+    "type": "architecture"
+  },
+  "inputHash": "sha256:60a97fb8b96e33408fdfe2d0582fdfc3b05c62571656591e26fae318a86f6f1b",
+  "output": "hub-deployment.html",
+  "title": "ReDocs Hub: deployment",
+  "pluginReceipt": {
+    "status": "pass",
+    "gates": {
+      "validate": "pass",
+      "deliver": "pass",
+      "check": "pass",
+      "browser-check": "pass"
+    },
+    "diagnostics": [],
+    "visualReviewRecommendation": true
+  }
+}

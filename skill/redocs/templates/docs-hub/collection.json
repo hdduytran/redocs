@@ -1,0 +1,10 @@
+{
+  "$schema": "https://raw.githubusercontent.com/hdduytran/redocs/main/skill/redocs/schemas/collection.schema.json",
+  "schema": "redocs/collection",
+  "title": "Acme architecture",
+  "books": [
+    { "git": "https://github.com/acme/payments.git", "ref": "main", "path": "docs/book" },
+    { "git": "https://gitlab.com/acme/search.git", "ref": "main" },
+    { "zip": "https://github.com/acme/orders/releases/latest/download/orders-book.zip" }
+  ]
+}
