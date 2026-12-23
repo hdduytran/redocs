@@ -47,7 +47,13 @@
       "type": "array",
       "items": { "type": "string" }
     },
-    "tags": { "type": "array", "items": { "type": "string" } }
+    "tags": { "type": "array", "items": { "type": "string" } },
+    "audiences": {
+      "description": "Ids from book.json 'audiences' this page is written for; omit it for a page everyone reads.",
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$" }
+    }
   },
   "$defs": {
     "sourceFile": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]*\\.(md|html)$" }

@@ -4,6 +4,8 @@
 
 import path from 'node:path';
 import { comparisonPairs } from './milestone-order-and-lifecycle.mjs';
+import { chatEnabled, isGuide } from './guide-layout-options.mjs';
+import { renderGuideShell } from './render-guide-shell-layout.mjs';
 import { escapeHtml } from './shared-helpers.mjs';
 import { relativeHref, SITE } from './site-paths-and-urls.mjs';
 
@@ -175,6 +177,7 @@ function creditLine() {
 }
 
 export function renderShell(o) {
+  if (isGuide(o.book.config)) return renderGuideShell(o);
   const { book, milestone, outFile } = o;
   const m = book.milestones.find((x) => x.id === milestone);
   const lang = book.config.language || 'en';
@@ -195,7 +198,7 @@ export function renderShell(o) {
     : '';
   const copy = o.copyMeta ? copyToolbar() : '';
   const comments = o.comments !== undefined ? commentThread(o.comments) : '';
-  const chat = book.config.chat?.enabled !== false;
+  const chat = chatEnabled(book.config);
   // Docked panel: apply the open state and width before first paint so the page does not jump.
   const chatEarly = chat
     ? `\n<script>try{var w=Number(localStorage.getItem('redocs-chat-width'));if(w>0)document.documentElement.style.setProperty('--rd-chat-width',w+'px');var c=JSON.parse(sessionStorage.getItem(${safeJson(`redocs-chat-state:${book.config.id}`)})||'null');if(c&&c.open&&!/[?&]embed=1/.test(location.search))document.documentElement.classList.add('rd-chat-open');}catch(e){}</script>`

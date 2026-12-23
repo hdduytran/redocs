@@ -6,6 +6,8 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { buildCatalogPages, buildChangesPages, buildComparePages, buildHomePage } from './build-generated-pages.mjs';
 import { agentIndexScript, buildAgentIndexes } from './build-agent-index.mjs';
+import { chatEnabled, isGuide } from './guide-layout-options.mjs';
+import { buildGuideHomePage } from './render-guide-shell-layout.mjs';
 import { loadBook } from './load-book-from-directory.mjs';
 import { comparisonPairs, currentMilestone, resolveVariant } from './milestone-order-and-lifecycle.mjs';
 import { renderBookPages, renderedKey } from './render-book-pages.mjs';
@@ -118,14 +120,15 @@ export function buildBook(o) {
   mkdirSync(dist, { recursive: true });
   const written = [];
 
-    for (const name of ['redocs.css', 'redocs.js']) writeOut(dist, `_redocs/${name}`, readFileSync(path.join(themeDir, name)), written);
+    const guide = isGuide(book.config);
+    for (const name of ['redocs.css', 'redocs.js', ...(guide ? ['redocs-guide.css', 'redocs-guide.js'] : [])]) writeOut(dist, `_redocs/${name}`, readFileSync(path.join(themeDir, name)), written);
     // Deterministic stamp of the sources this site was built from. A committed publish copy carries
     // it so `check` (RD015) can warn when the sources changed but no one rebuilt. No timestamp: dist/
     // must hash the same for the same sources (pack relies on it).
     const sourceHash = hashSources(book.root, book.config);
     writeOut(dist, BUILD_STAMP, `${JSON.stringify({ schema: 'redocs/build', redocsVersion: book.config.redocsVersion || null, sourceHash }, null, 2)}\n`, written);
   // Ask AI panel (on unless book.json chat.enabled is false): the query engine, the tool loop and the UI, plus one agent index per milestone.
-  const chat = book.config.chat?.enabled !== false;
+  const chat = chatEnabled(book.config);
   const agentIndexes = chat ? buildAgentIndexes(book, rendered) : null;
   if (chat) for (const file of SITE.chatScripts) writeOut(dist, file, readFileSync(chatScriptSource(file)), written);
   copyTree(path.join(book.root, 'assets'), path.join(dist, 'assets'), 'assets', written);
@@ -154,7 +157,7 @@ export function buildBook(o) {
       const r = rendered.get(renderedKey(milestone, page.id));
       const switchTargets = Object.fromEntries(book.milestones.map((m) => [m.id, SITE.pageOut(m.id, page.id)]));
       const html = renderShell({
-        book, milestone, outFile: r.outFile, title: page.meta.title, bodyHtml: r.bodyHtml, headings: r.headings,
+        book, milestone, page, outFile: r.outFile, title: page.meta.title, bodyHtml: r.bodyHtml, headings: r.headings,
         switchTargets, notices: pageNotices(book, r), footerHtml: pageFooter(book, r), kind: page.meta.kind,
         copyMeta: {
           pageRef: `page:${page.id}`,
@@ -174,7 +177,7 @@ export function buildBook(o) {
       search.push({
         t: page.meta.title,
         u: `${page.id}.html`,
-        k: page.meta.kind,
+        k: guide ? '' : page.meta.kind,
         h: r.headings.filter((h) => h.level <= 3).map((h) => h.text),
         x: plainText(r.bodyHtml).slice(0, SEARCH_TEXT_LIMIT),
       });
@@ -183,7 +186,7 @@ export function buildBook(o) {
       search.push({ t: entity.name, u: `catalog/${entity.type}.html#${entity.id.replace(':', '-')}`, k: entity.type, h: [entity.id], x: entity.summary || '' });
     }
 
-    const generated = [
+    const generated = guide ? [buildGuideHomePage(book, milestone)] : [
       buildHomePage(book, milestone),
       ...buildCatalogPages(book, milestone),
       ...buildChangesPages(book, milestone),

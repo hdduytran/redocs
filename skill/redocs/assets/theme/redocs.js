@@ -185,7 +185,7 @@
         return '<li role="option"><a href="' + escapeText(base + r.p.d.u) + '">' + escapeText(r.p.d.t)
           + '<small>' + escapeText(r.p.d.k || '') + ' ' + escapeText(snippet(r.p.d.x || '', terms[0])) + '</small></a></li>';
       }).join('')
-      : '<li class="rd-muted" role="option" aria-disabled="true">No results</li>';
+      : '<li class="rd-muted" role="option" aria-disabled="true">' + escapeText(input.getAttribute('data-no-results') || 'No results') + '</li>';
     results.hidden = false;
   }
 

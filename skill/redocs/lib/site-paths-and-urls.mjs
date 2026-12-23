@@ -3,13 +3,13 @@
 //
 // dist/
 // ├── index.html                     -> redirect to <current>/index.html
-// ├── _redocs/{redocs.css,redocs.js} shared theme (+ redocs-query/-chat-agent/-chat.js unless chat is disabled)
+// ├── _redocs/{redocs.css,redocs.js} shared theme (+ redocs-query/-chat-agent/-chat.js unless chat is disabled, redocs-guide.* for the guide layout)
 // ├── assets/...                     copied book assets
 // ├── artifacts/<id>/<output>        copied artifacts (resize script injected)
 // └── <milestone>/
 //     ├── index.html                 book home at this milestone
 //     ├── search-index.js
-//     ├── agent-index.js             unless book.json chat.enabled is false (Ask AI panel)
+//     ├── agent-index.js             with the Ask AI panel (book.json chat.enabled)
 //     ├── <page-id>.html
 //     ├── _standalone/<page-id>.html standalone HTML sources shown in an iframe
 //     ├── catalog/index.html, catalog/<type>.html
@@ -21,6 +21,8 @@ import path from 'node:path';
 export const SITE = {
   themeCss: '_redocs/redocs.css',
   themeJs: '_redocs/redocs.js',
+  guideCss: '_redocs/redocs-guide.css',
+  guideJs: '_redocs/redocs-guide.js',
   pageOut: (milestone, pageId) => `${milestone}/${pageId}.html`,
   standaloneOut: (milestone, pageId) => `${milestone}/_standalone/${pageId}.html`,
   homeOut: (milestone) => `${milestone}/index.html`,
