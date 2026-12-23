@@ -9,6 +9,22 @@ existing book. Step kinds:
 
 The machine-readable version is `lib/upgrade-migrations.mjs`. A test keeps the two in sync.
 
+## 0.6.0 — 2026-12-23
+
+### Added
+- `book.json` `"layout": "guide"`: a book for the end users of a product (user guide, tutorials).
+  Reader labels follow `language` (Vietnamese or English); the milestone bar, page kinds, comments,
+  copy-for-AI, catalog and credit line are not shown; every page links to the previous and next
+  one; the footer names the current milestone as the product version the guide applies to; the
+  Ask AI panel is off unless `chat.enabled` is `true`.
+- `book.json` `audiences` and `page.json` `audiences`: a role filter over the contents of a guide.
+- Guide Markdown: `[[label]]` for text of the product's screens, `> [!NOTE]`, `> [!TIP]` and
+  `> [!WARNING]` callouts, and a caption with a link to the full-size image for an image alone in
+  a paragraph.
+
+### Upgrade
+- No steps. Books without `layout` render exactly as before.
+
 ## 0.5.0 — 2026-12-04
 
 ### Added

@@ -71,6 +71,12 @@ function ruleMilestonesAndChapters(book, out) {
     out.push(diagnostic('RD012', 'error', `Exactly one milestone must have status "current" (found ${current.length})`, { file: 'book.json', pointer: '/milestones', hint: 'Use `redocs promote <book> <milestone>` to move the current pointer.' }));
   }
   for (const id of ids.filter((id, i) => ids.indexOf(id) !== i)) out.push(diagnostic('RD012', 'error', `Duplicate milestone id '${id}'`, { file: 'book.json', pointer: '/milestones' }));
+  const audiences = new Set((book.config.audiences || []).map((a) => a.id));
+  for (const page of book.pages.values()) {
+    for (const id of (page.meta.audiences || []).filter((a) => !audiences.has(a))) {
+      out.push(diagnostic('RD001', 'error', `Unknown audience '${id}'`, { file: page.metaFile, pointer: '/audiences', hint: `Declare it in book.json "audiences"${audiences.size ? ` or use one of: ${[...audiences].join(', ')}` : ''}.` }));
+    }
+  }
   const chapterIds = (book.config.chapters || []).map((c) => c.id);
   for (const id of chapterIds.filter((id, i) => chapterIds.indexOf(id) !== i)) out.push(diagnostic('RD012', 'error', `Duplicate chapter id '${id}'`, { file: 'book.json', pointer: '/chapters' }));
 }

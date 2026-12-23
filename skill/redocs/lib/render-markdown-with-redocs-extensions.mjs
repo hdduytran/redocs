@@ -2,10 +2,12 @@
 //   [text](page:chapter/page#anchor)   cross-page link (validated by check)
 //   ![alt](asset:screenshots/x.png)    book asset
 //   [[svc:billing]] / [[svc:billing|label]]  entity chip
+//   guide layout only: see markdown-guide-extensions.mjs
 //   ```redocs-embed {"artifact": "id", "height": 640, "caption": "..."} ```  artifact embed
 // Headings get stable ids; h2/h3 feed the page TOC.
 
 import MarkdownIt from 'markdown-it';
+import { useGuideExtensions } from './markdown-guide-extensions.mjs';
 import { diagnostic } from './shared-helpers.mjs';
 import { renderEmbed, renderEntityChip, resolveReference } from './render-redocs-references.mjs';
 import { slugAllocator } from './site-paths-and-urls.mjs';
@@ -25,7 +27,7 @@ function entityInlineRule(state, silent) {
 }
 
 function inlineText(token) {
-  return (token.children || []).filter((c) => c.type === 'text' || c.type === 'code_inline').map((c) => c.content).join('');
+  return (token.children || []).filter((c) => c.type === 'text' || c.type === 'code_inline' || c.type === 'redocs_ui_label').map((c) => c.content).join('');
 }
 
 function createMarkdown() {
@@ -81,6 +83,8 @@ function createMarkdown() {
     }
     return renderEmbed(env.ctx, spec, line);
   };
+
+  useGuideExtensions(md);
 
   // Tables scroll horizontally on small screens instead of breaking the layout.
   md.renderer.rules.table_open = () => '<div class="rd-table-wrap"><table>\n';

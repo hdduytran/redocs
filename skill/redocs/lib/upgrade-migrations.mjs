@@ -216,6 +216,12 @@ export const MIGRATIONS = [
       },
     ],
   },
+  {
+    version: '0.6.0',
+    date: '2026-12-23',
+    summary: 'Guide layout ("layout": "guide") for user guides and tutorials. Existing books are unchanged.',
+    steps: [],
+  },
 ];
 
 export const LATEST_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;

@@ -1,0 +1,51 @@
+/* Guide layout: additions to redocs.css for books read by the users of a product. */
+.rd-guide .rd-article { max-width: 52rem; }
+.rd-guide .rd-article h3 { margin-top: 1.8rem; }
+.rd-guide .rd-nav__chapter-title { text-transform: none; letter-spacing: 0; font-size: .88rem; color: var(--rd-text); }
+.rd-guide .rd-nav li[hidden], .rd-guide .rd-home__chapter li[hidden] { display: none; }
+.rd-audience { display: grid; gap: .25rem; margin: 0 .5rem 1.25rem 0; font-size: .85rem; color: var(--rd-muted); }
+.rd-audience select { font: inherit; font-size: .94rem; padding: .35rem .5rem; color: var(--rd-text); background: var(--rd-bg); border: 1px solid var(--rd-border); border-radius: var(--rd-radius); }
+
+/* Text of the product's screens, written [[label]]. */
+.rd-ui { font-weight: 600; padding: .05em .35em; border: 1px solid var(--rd-border); border-radius: 4px; background: var(--rd-surface); }
+
+.rd-step { display: inline-block; min-width: 1.45em; height: 1.45em; border-radius: 1em; background: #d6402b; color: #fff; font-size: .82em; font-weight: 700; line-height: 1.45em; text-align: center; vertical-align: .08em; }
+.rd-guide ul:has(> li > .rd-step:first-child) { list-style: none; padding-left: 0; }
+.rd-guide ul:has(> li > .rd-step:first-child) > li { margin: .5rem 0; }
+
+/* A two-column list of facts has no header row to show. */
+.rd-guide thead:not(:has(th:not(:empty))) { display: none; }
+
+.rd-figure { margin: 1.5rem 0; }
+.rd-figure img { display: block; border: 1px solid var(--rd-border); border-radius: var(--rd-radius); }
+.rd-figure figcaption { margin-top: .5rem; font-size: .9rem; color: var(--rd-muted); }
+.rd-guide .rd-article li { margin: .3rem 0; }
+
+.rd-callout { margin: 1.25rem 0; padding: .75rem 1rem; border: 1px solid var(--rd-border); border-radius: var(--rd-radius); background: var(--rd-surface); }
+.rd-callout > :first-child { margin-top: 0; }
+.rd-callout > :last-child { margin-bottom: 0; }
+.rd-callout__title { font-weight: 700; margin-bottom: .25rem; color: var(--rd-accent); }
+.rd-callout--tip .rd-callout__title { color: var(--rd-ok); }
+.rd-callout--warning { border-color: var(--rd-warn); }
+.rd-callout--warning .rd-callout__title { color: var(--rd-warn); }
+
+.rd-guide details { margin: .75rem 0; padding: .6rem 1rem; border: 1px solid var(--rd-border); border-radius: var(--rd-radius); }
+.rd-guide summary { cursor: pointer; font-weight: 600; }
+
+.rd-pager { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; max-width: 52rem; margin-top: 3rem; }
+.rd-pager a { padding: .7rem 1rem; border: 1px solid var(--rd-border); border-radius: var(--rd-radius); text-decoration: none; font-weight: 600; }
+.rd-pager a:hover { border-color: var(--rd-accent); }
+.rd-pager small { display: block; font-weight: 400; color: var(--rd-muted); }
+.rd-pager__next { grid-column: 2; text-align: right; }
+
+.rd-home__chapter ul { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); gap: .25rem 2rem; }
+.rd-home__chapter a { font-weight: 600; }
+.rd-home__chapter p { margin: .1rem 0 .5rem; font-size: .94rem; color: var(--rd-muted); }
+
+@media (max-width: 760px) { .rd-pager { grid-template-columns: 1fr; } .rd-pager__next { grid-column: 1; } }
+@media print {
+  .rd-pager { display: none; }
+  .rd-guide .rd-article { max-width: none; }
+  .rd-figure, .rd-callout, tr { break-inside: avoid; }
+  h2, h3 { break-after: avoid; }
+}

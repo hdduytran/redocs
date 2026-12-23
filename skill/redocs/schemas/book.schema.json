@@ -15,6 +15,21 @@
     "subtitle": { "type": "string" },
     "description": { "type": "string" },
     "language": { "type": "string", "pattern": "^[a-z]{2}(-[A-Z]{2})?$", "default": "en" },
+    "layout": {
+      "enum": ["design-book", "guide"],
+      "default": "design-book",
+      "description": "design-book: milestones, entity catalog, comments and AI tools around every page. guide: a user guide or tutorials for the users of a product; reader labels follow 'language', design tools are hidden, pages link to the previous and next one, and the chat panel is off unless chat.enabled is true."
+    },
+    "audiences": {
+      "description": "Reader roles of a guide, offered as a filter over the contents. Pages name them in page.json 'audiences'.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "label"],
+        "additionalProperties": false,
+        "properties": { "id": { "$ref": "#/$defs/slug" }, "label": { "type": "string", "minLength": 1 } }
+      }
+    },
     "milestones": {
       "description": "Architecture states of the system, in chronological order. Exactly one has status 'current'. These are NOT document versions; Git tags hold document history.",
       "type": "array",
